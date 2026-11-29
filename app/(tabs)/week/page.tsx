@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { BloodBankNote, PenCircle } from "@/components/cycle/marks";
 import { LedgerHeader, LedgerPage, LedgerSkeleton, TYPE_ORDER } from "@/components/ledger/ledger-shell";
+import { ShareWeek } from "@/components/ledger/share-week";
 import { WeekChart } from "@/components/ledger/week-chart";
 import { requirePageSession } from "@/lib/activities/page-data";
 import { TYPE_LABEL } from "@/lib/domain/activity-types";
@@ -150,6 +151,7 @@ async function WeekLedger({ searchParams }: { searchParams: PageProps<"/week">["
           <Legend period={marks.size > 0} />
         </div>
       </div>
+      <ShareWeek key={range.start} start={range.start} span={formatSpan(range.start, range.end)} />
     </LedgerPage>
   );
 }
