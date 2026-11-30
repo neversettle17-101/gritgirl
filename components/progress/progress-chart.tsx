@@ -30,7 +30,7 @@ import { placeTags, TAG_H, TAG_W } from "@/lib/domain/progress-periods";
  */
 export interface ProgressPoint {
   label: string;
-  primary: number;
+  primary: number | null;
   secondary: number;
   /** a session this week fell on a period day */
   period?: boolean;

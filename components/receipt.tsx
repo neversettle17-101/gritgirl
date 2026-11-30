@@ -95,6 +95,7 @@ export function Receipt({ activity, day, units, fresh }: Props) {
                   })}
                 </ul>
               ) : null}
+              {a.type === "running" ? <Link href="/progress/running" className="mt-1 inline-block pl-4 text-[11px] underline decoration-dotted underline-offset-2 hover:text-blue">VIEW RUNNING PROGRESS</Link> : null}
               {a.notes ? <p className="mt-1 pl-4 text-[11px] break-words">“{a.notes}”</p> : null}
             </li>
           );

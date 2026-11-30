@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DbError } from "@/lib/api/http";
 import type { Tracking } from "@/lib/domain/activity-types";
 import type { ExerciseHistory, ProgressSession } from "@/lib/domain/progress";
+import type { ProgressRun } from "@/lib/domain/running-progress";
 
 /**
  * Per-exercise strength history for the progress pages, through the
@@ -56,6 +57,25 @@ export async function getExerciseHistory(
   if (error) return { data: null, error };
   const row = ((data ?? []) as ProgressRow[])[0];
   return { data: row ? mapProgressRow(row) : null, error: null };
+}
+
+/** All my runs, paginated so Supabase's row limit never silently truncates history. RLS applies. */
+export async function listRunningHistory(supabase: SupabaseClient): Promise<Result<ProgressRun[]>> {
+  const runs: ProgressRun[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await supabase.from("activities")
+      .select("id, date, duration_sec, distance_m")
+      .eq("type", "running")
+      .order("date", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + pageSize - 1)
+      .returns<{ id: string; date: string; duration_sec: number | null; distance_m: number | string | null }[]>();
+    if (error) return { data: null, error };
+    const rows = data ?? [];
+    runs.push(...rows.map((r) => ({ id: r.id, date: r.date, durationSec: num(r.duration_sec), distanceM: num(r.distance_m) })));
+    if (rows.length < pageSize) return { data: runs, error: null };
+  }
 }
 
 /** The exercise's name, for the "not logged yet" page (library or my custom one, via RLS). */

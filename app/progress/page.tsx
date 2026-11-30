@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { BloodDrop } from "@/components/cycle/marks";
+import { RunningOverview } from "@/components/progress/running-progress";
+import { buildRunningProgress } from "@/lib/domain/running-progress";
 import { TrendMark } from "@/components/progress/trend-mark";
 import { BackButton } from "@/components/ui";
 import { requirePageSession } from "@/lib/activities/page-data";
@@ -13,7 +15,7 @@ import {
   KIND_LABELS,
 } from "@/lib/domain/progress";
 import { periodWeeks, sessionRange } from "@/lib/domain/progress-periods";
-import { listExerciseHistories } from "@/lib/progress/repo";
+import { listExerciseHistories, listRunningHistory } from "@/lib/progress/repo";
 
 /** Where the back button goes: the screen that linked here (Profile or Regulars), else Home. */
 const BACK: Record<string, { href: string; label: string }> = {
@@ -32,7 +34,7 @@ function Header({ from }: { from?: string }) {
       <h1 className="mt-2.5 font-display text-[40px] leading-[0.95] font-extrabold tracking-tight text-white">
         Your progress
       </h1>
-      <p className="mt-1.5 text-xs text-[#E3E9FA]">Every lift you have logged, latest week vs the week before.</p>
+      <p className="mt-1.5 text-xs text-[#E3E9FA]">Your runs and lifts, latest logged week vs the week before.</p>
     </>
   );
 }
@@ -110,13 +112,24 @@ async function ProgressList() {
   );
 }
 
-/** Progress overview: every strength exercise I have logged, with a trend vs the previous week. */
+async function RunningSection() {
+  const { supabase, prefs } = await requirePageSession();
+  const { data, error } = await listRunningHistory(supabase);
+  if (error) return <p role="alert" className="mt-4 bg-paper p-3 text-xs font-extrabold text-red">Could not load your running progress. Try again.</p>;
+  return <RunningOverview weeks={buildRunningProgress(data, prefs.weekStartsOn)} unit={prefs.units.distance} />;
+}
+
+/** Progress overview: running and every logged strength exercise. */
 export default function ProgressPage({ searchParams }: PageProps<"/progress">) {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col px-5 pt-14 pb-12">
       <Suspense fallback={<Header />}>
         <FromHeader searchParams={searchParams} />
       </Suspense>
+      <Suspense fallback={<div aria-busy="true" className="mt-4 h-60 animate-pulse bg-paper/40" />}>
+        <RunningSection />
+      </Suspense>
+      <h2 className="mt-5 text-xs font-extrabold tracking-[0.06em] text-white">STRENGTH</h2>
       <Suspense fallback={<div aria-busy="true" className="mt-4 h-60 animate-pulse bg-paper/40" />}>
         <ProgressList />
       </Suspense>
