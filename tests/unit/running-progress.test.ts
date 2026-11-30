@@ -44,7 +44,7 @@ const weeks = buildRunningProgress([
   { id: "b", date: "2026-11-23", durationSec: 2100, distanceM: 6000 },
 ], 1);
 const props = { weeks, unit: "km" as const, today: "2026-11-24", weekStartsOn: 1 as const, periods: new Map<string, string[]>() };
-const render = (p = props) => renderToStaticMarkup(React.createElement(RunningProgress, p));
+const render = (p: React.ComponentProps<typeof RunningProgress> = props) => renderToStaticMarkup(React.createElement(RunningProgress, p));
 
 describe("running progress UI", () => {
   it("links the overview to running progress, with a useful empty state", () => {
@@ -57,7 +57,7 @@ describe("running progress UI", () => {
   it("renders weekly distance, time, weighted pace, chart and comparison", () => {
     const html = render();
     for (const text of ["6.00 KM", "35 MIN", "5:50 /km", "+1.00 KM", "THIS WEEK", "Running week by week", "data-chart"]) expect(html).toContain(text);
-    expect(render({ ...props, unit: "mi" as "km" })).toContain("3.73 MI");
+    expect(render({ ...props, unit: "mi" })).toContain("3.73 MI");
   });
   it("shows encouragement instead of a chart after one week", () => {
     const html = render({ ...props, weeks: weeks.slice(0, 1) });

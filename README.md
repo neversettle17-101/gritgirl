@@ -56,6 +56,20 @@ Google sign-in is wired up but disabled locally. To try it:
 Other local URLs: Supabase Studio <http://127.0.0.1:54323>, API
 <http://127.0.0.1:54321>, Postgres `postgresql://postgres:postgres@127.0.0.1:54322/postgres`.
 
+## Running progress
+
+Open **Your progress, week by week** from Profile, then **Running**, or follow
+**View running progress** on a run receipt. Running progress shows logged weeks
+with distance, total time, run counts, and average pace in your chosen km/mi
+units, using your preferred first day of the week. Charts include period-day
+circles when enabled in the cycle desk.
+
+Pace divides the combined time by the combined distance of runs with both
+recorded; it is not an average of individual run paces. Time-only runs still
+count toward runs and total time. Missing distance is shown as unknown, and
+distance changes are only shown when both adjacent logged weeks have every
+run's distance recorded. Weeks without runs are omitted, as on strength progress.
+
 ## Scripts
 
 | Script | What it does |
