@@ -17,6 +17,7 @@ import {
   SlipHeader,
 } from "@/components/ui";
 import { ApiError, createActivity, lastSets, replaceActivity } from "@/lib/client/api";
+import { readStrengthDraft, writeStrengthDraft } from "@/lib/client/strength-draft-storage";
 import type { ActivityDetail, ExerciseSummary, LastSets } from "@/lib/domain/activity-types";
 import type { TemplateDetail } from "@/lib/domain/template-types";
 import { strengthDraftDiffers, templateToStrengthDraft } from "@/lib/domain/templates";
@@ -31,7 +32,6 @@ import {
   moveExercise,
   moveSet,
   newDraft,
-  parseStoredDraft,
   removeExercise,
   removeSet,
   resetTimer,
@@ -86,7 +86,7 @@ function freshDraft(p: Props, date?: string): StrengthDraft {
 
 function loadInitial(p: Props): { draft: StrengthDraft; restored: boolean } {
   const key = draftStorageKey(p.mode, p.activity?.id, p.regular?.id);
-  const stored = parseStoredDraft(window.localStorage.getItem(key));
+  const stored = readStrengthDraft(key);
   if (stored && (p.mode === "new" || stored.id === p.activity?.id)) return { draft: stored, restored: true };
   return { draft: freshDraft(p), restored: false };
 }
@@ -119,12 +119,7 @@ function StrengthSlipInner(props: Props) {
     if (savedRef.current) return;
     // Edits are kept once something changed; a new slip once it has content.
     const keep = mode === "edit" ? draft !== initial.draft || initial.restored : draftHasContent(draft);
-    try {
-      if (keep) window.localStorage.setItem(storageKey, JSON.stringify(draft));
-      else window.localStorage.removeItem(storageKey);
-    } catch {
-      // Storage full or disabled (private mode): the slip still works.
-    }
+    writeStrengthDraft(storageKey, keep ? draft : null);
   }, [draft, storageKey, mode, initial]);
 
   // Tick the timer display while it runs.
@@ -161,7 +156,7 @@ function StrengthSlipInner(props: Props) {
   const closePicker = useCallback(() => setPickerOpen(false), []);
 
   function startOver() {
-    window.localStorage.removeItem(storageKey);
+    writeStrengthDraft(storageKey, null);
     setDraft(freshDraft(props, draft.date));
     setRestored(false);
     setErrors({});
@@ -193,7 +188,7 @@ function StrengthSlipInner(props: Props) {
       }
       const saved = mode === "new" ? await createActivity(payload) : await replaceActivity(payload);
       savedRef.current = true;
-      window.localStorage.removeItem(storageKey);
+      writeStrengthDraft(storageKey, null);
       router.push(`/activities/${saved.id}?printed=1`);
     } catch (err) {
       setSaving(false);

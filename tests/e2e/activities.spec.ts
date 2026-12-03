@@ -76,6 +76,31 @@ test("log a walk, then void it with undo", async ({ page }) => {
   expect(res.status()).toBe(404);
 });
 
+for (const storageFailure of ["access", "cleanup"] as const) {
+  test(`log strength when draft storage ${storageFailure} is denied`, async ({ page }) => {
+    await page.addInitScript((failure) => {
+      const denied = () => { throw new DOMException("Storage access denied", "SecurityError"); };
+      if (failure === "access") Object.defineProperty(window, "localStorage", { get: denied });
+      else Storage.prototype.removeItem = denied;
+    }, storageFailure);
+    await page.goto("/log/strength");
+    await expect(page.getByRole("heading", { name: /Heavy items/ })).toBeVisible();
+    await page.getByRole("button", { name: "+ ADD AN ITEM" }).click();
+    const dialog = page.getByRole("dialog");
+    // A new custom item keeps this independent of the user's last logged sets.
+    const name = `Storage ${storageFailure} ${Date.now()}`;
+    await dialog.getByLabel("SEARCH EXERCISES").fill(name);
+    await dialog.getByRole("button", { name: /CREATE/ }).click();
+    await page.getByLabel(`Set 1 reps for ${name}`).fill("8");
+    await page.getByLabel(`Set 1 weight in kg for ${name}`).fill("40");
+    const saved = page.waitForResponse((r) => r.url().endsWith("/api/activities") && r.request().method() === "POST");
+    await printReceipt(page);
+    expect((await saved).status()).toBe(201);
+    await expect(page.locator("[aria-current=true]")).toContainText("STRENGTH");
+    await expect(page.locator("[aria-current=true]")).toContainText("1 × 8 reps · 40 KG");
+  });
+}
+
 test("log a strength workout: search, sets, draft survives reload", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "STRENGTH per set →" }).click();
