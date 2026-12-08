@@ -3,16 +3,21 @@ import { Suspense } from "react";
 import { BloodDrop } from "@/components/cycle/marks";
 import { RunningOverview } from "@/components/progress/running-progress";
 import { buildRunningProgress } from "@/lib/domain/running-progress";
-import { TrendMark } from "@/components/progress/trend-mark";
+import { TREND_COLOR, TrendMark } from "@/components/progress/trend-mark";
 import { BackButton } from "@/components/ui";
 import { requirePageSession } from "@/lib/activities/page-data";
 import { loadPeriodMarks } from "@/lib/cycle/repo";
 import { formatReceiptDate } from "@/lib/domain/dates";
 import {
   buildExerciseProgress,
+  exerciseMetrics,
   formatPrimary,
   formatPrimaryChange,
   KIND_LABELS,
+  METRIC_LABELS,
+  metricShort,
+  TREND_GLYPH,
+  TREND_LABEL,
 } from "@/lib/domain/progress";
 import { periodWeeks, sessionRange } from "@/lib/domain/progress-periods";
 import { listExerciseHistories, listRunningHistory } from "@/lib/progress/repo";
@@ -76,11 +81,14 @@ async function ProgressList() {
       {items.map((p) => {
         const last = p.weeks[p.weeks.length - 1]!;
         const period = periodLatest.has(p.exerciseId);
+        // Every metric that moved (or held) in the latest week, e.g. ▲KG ▲REPS ■TIME.
+        const minis = exerciseMetrics(p).series.filter((m) => m.trend !== null);
         return (
           <li key={p.exerciseId} className="border-b border-dotted border-rule last:border-b-0">
             <Link
               href={`/progress/${p.exerciseId}`}
               aria-label={`Progress for ${p.name}${period ? ", period day in the latest week" : ""}`}
+              aria-describedby={`trend-${p.exerciseId}`}
               className="grid grid-cols-[1fr_auto] items-center gap-x-3 py-2.5 hover:text-blue"
             >
               <span className="min-w-0">
@@ -90,19 +98,34 @@ async function ProgressList() {
                   {p.lastDone ? ` · LAST ${formatReceiptDate(p.lastDone)}` : ""}
                 </span>
               </span>
-              <span className="text-right text-[11px]" data-testid="trend">
+              <span id={`trend-${p.exerciseId}`} className="text-right text-[11px]" data-testid="trend">
                 {period ? (
                   <span data-testid="period-week">
                     <BloodDrop width={8} className="mr-1 inline-block align-[-1px]" />
                   </span>
                 ) : null}
                 {p.trend && last.change ? (
-                  <>
+                  <span data-testid="headline-trend">
                     <TrendMark trend={p.trend} /> {formatPrimaryChange(last.change.primary, p.kind, unit)}
-                  </>
+                  </span>
                 ) : (
                   <span className="text-muted">1 WEEK</span>
                 )}
+                {minis.length > 1 ? (
+                  <span className="mt-0.5 flex justify-end gap-1.5 text-[9px] tracking-[0.02em]" data-testid="metric-trends">
+                    {minis.map((m) => (
+                      <span key={m.key} data-metric={m.key} className="whitespace-nowrap">
+                        <span aria-hidden="true" className={`font-extrabold ${TREND_COLOR[m.trend!]}`} data-trend={m.trend}>
+                          {TREND_GLYPH[m.trend!]}
+                          {metricShort(m.key, unit)}
+                        </span>
+                        <span className="sr-only">
+                          , {METRIC_LABELS[m.key].tab.toLowerCase()} {TREND_LABEL[m.trend!].toLowerCase()}
+                        </span>
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
               </span>
             </Link>
           </li>

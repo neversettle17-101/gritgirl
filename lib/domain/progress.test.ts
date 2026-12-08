@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  availableMetrics,
   bucketWeeks,
   buildExerciseProgress,
   chartPoint,
+  defaultMetric,
+  exerciseMetrics,
+  formatMetric,
+  formatMetricChange,
+  formatMetricChanges,
+  metricChartPoint,
+  metricChartTitles,
+  metricSeries,
+  metricShort,
   formatPrimary,
   formatPrimaryChange,
   formatSecondary,
@@ -185,5 +195,114 @@ describe("display", () => {
   it("slip hint", () => {
     expect(progressHint(p, "kg")).toBe("TOP SET 42.5 KG × 8 · +2.5 KG VS PREV WEEK");
     expect(progressHint(buildExerciseProgress(squat([]), opts), "kg")).toBeNull();
+  });
+});
+
+describe("every metric (weight, reps, time, volume)", () => {
+  const w = (sessions: ProgressSession[]) => bucketWeeks(sessions, 1);
+
+  it("lists only the metrics with data, in tab order", () => {
+    expect(availableMetrics(w([s("2026-11-23", [[8, 40]])]))).toEqual(["weight", "reps", "volume"]);
+    expect(availableMetrics(w([s("2026-11-23", [[12, null]])]))).toEqual(["reps"]);
+    expect(availableMetrics(w([s("2026-11-23", [[null, null, 60]])]))).toEqual(["time"]);
+    // A weighted carry: weight and time, no reps, so no volume either.
+    expect(availableMetrics(w([s("2026-11-23", [[null, 20, 45]])]))).toEqual(["weight", "time"]);
+    expect(availableMetrics(w([s("2026-11-23", [[10, 20, 30]])]))).toEqual(["weight", "reps", "time", "volume"]);
+    expect(availableMetrics([])).toEqual([]);
+  });
+
+  it("defaults to the kind's headline, else the first metric with data", () => {
+    expect(defaultMetric("weighted", ["weight", "reps", "volume"])).toBe("weight");
+    expect(defaultMetric("bodyweight", ["reps", "time"])).toBe("reps");
+    expect(defaultMetric("timed", ["reps", "time"])).toBe("time");
+    expect(defaultMetric("timed", ["reps"])).toBe("reps");
+    expect(defaultMetric("bodyweight", [])).toBe("reps");
+  });
+
+  const weeks = w([
+    s("2026-11-03", [[8, 40], [8, 40]]), // wk 2 Nov: top 40, best 8, 16 reps, vol 640, no time
+    s("2026-11-17", [[10, 40], [8, 40, 30]]), // wk 16 Nov: top 40 × 10, best 10, 18 reps, vol 720, time 30
+    s("2026-11-24", [[10, 42.5], [10, 42.5, 45], [null, null, 30]]), // wk 23 Nov: top 42.5, 20 reps, vol 850, best 45, 75s total
+  ]);
+
+  it("follows reps week by week: best set, then total", () => {
+    const reps = metricSeries(weeks, "reps");
+    expect(reps.weeks.map((x) => x.value)).toEqual([
+      { head: 8, total: 16 },
+      { head: 10, total: 18 },
+      { head: 10, total: 20 },
+    ]);
+    expect(reps.weeks.map((x) => x.change)).toEqual([null, { head: 2, total: 2 }, { head: 0, total: 2 }]);
+    // Same best set, more in total → still up.
+    expect(reps.trend).toBe("up");
+    expect(reps.overall).toEqual({ head: 2, total: 4 });
+    expect(reps.firstWeekStart).toBe("2026-11-02");
+  });
+
+  it("follows weight and volume on their own", () => {
+    const weight = metricSeries(weeks, "weight");
+    expect(weight.weeks.map((x) => x.change)).toEqual([null, { head: 0, total: null }, { head: 2.5, total: null }]);
+    expect(weight.weeks[1]!.trend).toBe("flat");
+    expect(weight.trend).toBe("up");
+    expect(weight.overall).toEqual({ head: 2.5, total: null });
+    const volume = metricSeries(weeks, "volume");
+    expect(volume.weeks.map((x) => x.value?.head)).toEqual([640, 720, 850]);
+    expect(volume.overall).toEqual({ head: 210, total: null });
+  });
+
+  it("skips weeks without the metric: change is vs the previous week that had it", () => {
+    const time = metricSeries(weeks, "time");
+    expect(time.weeks.map((x) => x.value)).toEqual([null, { head: 30, total: 30 }, { head: 45, total: 75 }]);
+    expect(time.weeks.map((x) => x.change)).toEqual([null, null, { head: 15, total: 45 }]);
+    expect(time.firstWeekStart).toBe("2026-11-16");
+    expect(time.overall).toEqual({ head: 15, total: 45 });
+
+    // Timed last week, not this week: no trend for the latest week, overall still counts.
+    const gap = metricSeries(w([s("2026-11-10", [[5, null, 20]]), s("2026-11-17", [[5, null, 30]]), s("2026-11-24", [[6, null]])]), "time");
+    expect(gap.weeks.at(-1)).toMatchObject({ value: null, change: null, trend: null });
+    expect(gap.trend).toBeNull();
+    expect(gap.overall).toEqual({ head: 10, total: 10 });
+  });
+
+  it("has no overall with a single week of data", () => {
+    const one = metricSeries(w([s("2026-11-17", [[5, null]]), s("2026-11-24", [[null, null, 30]])]), "time");
+    expect(one.overall).toBeNull();
+    expect(one.trend).toBeNull();
+  });
+
+  it("builds every series for an exercise with its headline", () => {
+    const p = buildExerciseProgress(squat([s("2026-11-17", [[8, 40]]), s("2026-11-24", [[10, null, 30]])]), opts);
+    const m = exerciseMetrics(p);
+    expect(m.headline).toBe("weight");
+    expect(m.series.map((x) => x.key)).toEqual(["weight", "reps", "time", "volume"]);
+  });
+
+  it("formats values, changes and chart points in the user's unit", () => {
+    const last = weeks[2]!;
+    expect(formatMetric(last, "weight", "kg")).toEqual({ head: "42.5 KG × 10", total: null });
+    expect(formatMetric(last, "reps", "kg")).toEqual({ head: "10 REPS", total: "20 REPS" });
+    expect(formatMetric(last, "time", "kg")).toEqual({ head: "45s", total: "1:15" });
+    expect(formatMetric(last, "volume", "lb")).toEqual({ head: "1,874 LB", total: null });
+    expect(formatMetric(weeks[0]!, "time", "kg")).toBeNull();
+
+    expect(formatMetricChange(2.5, "weight", "kg")).toBe("+2.5 KG");
+    expect(formatMetricChange(2.5, "weight", "lb")).toBe("+5.5 LB");
+    expect(formatMetricChange(-1, "reps", "kg")).toBe("−1 REP");
+    expect(formatMetricChange(2, "reps", "kg")).toBe("+2 REPS");
+    expect(formatMetricChange(15, "time", "kg")).toBe("+15s");
+    expect(formatMetricChange(-90, "time", "kg")).toBe("−1:30");
+    expect(formatMetricChange(0, "volume", "kg")).toBe("±0 KG");
+    expect(formatMetricChanges({ head: 0, total: 2 }, "reps", "kg")).toBe("±0 REPS · +2 TOTAL");
+    expect(formatMetricChanges({ head: 15, total: 60 }, "time", "kg")).toBe("+15s · +1:00 TOTAL");
+    expect(formatMetricChanges({ head: -2.5, total: null }, "weight", "kg")).toBe("−2.5 KG");
+
+    expect(metricChartPoint(last, "weight", "lb")).toEqual({ label: "23 NOV", primary: 93.7, secondary: null });
+    expect(metricChartPoint(last, "reps", "kg")).toEqual({ label: "23 NOV", primary: 10, secondary: 20 });
+    expect(metricChartPoint(last, "time", "kg")).toEqual({ label: "23 NOV", primary: 45, secondary: 1.3 });
+    expect(metricChartPoint(weeks[0]!, "time", "kg")).toEqual({ label: "2 NOV", primary: null, secondary: null });
+    expect(metricChartTitles("volume", "lb")).toEqual({ primary: "VOLUME (LB)", secondary: null });
+    expect(metricShort("weight", "lb")).toBe("LB");
+    expect(metricShort("volume", "kg")).toBe("VOL");
+    expect(metricShort("reps", "kg")).toBe("REPS");
   });
 });

@@ -17,9 +17,10 @@ import { BLOOD, PEN_CIRCLE_PATH } from "@/components/cycle/marks";
 import { placeTags, TAG_H, TAG_W } from "@/lib/domain/progress-periods";
 
 /**
- * Week-by-week progress of one exercise: the headline number (top-set
- * weight, best reps or best time) as a line, and the volume / total as bars
- * underneath. Two small charts instead of one with two axes, so each is
+ * Week-by-week progress of one exercise metric: the best number (top-set
+ * weight, best reps, best time or volume) as a line, and the week's total
+ * (reps, time) as bars underneath when the metric has one. A week without
+ * data for the metric is a gap the line steps over. Two small charts instead of one with two axes, so each is
  * read on its own scale. Every number is also in the table below, so the
  * charts are decorative for screen readers apart from their summary label.
  *
@@ -31,7 +32,8 @@ import { placeTags, TAG_H, TAG_W } from "@/lib/domain/progress-periods";
 export interface ProgressPoint {
   label: string;
   primary: number | null;
-  secondary: number;
+  /** the bars; null for a week without data */
+  secondary?: number | null;
   /** a session this week fell on a period day */
   period?: boolean;
 }
@@ -109,7 +111,8 @@ export function ProgressChart({
 }: {
   points: ProgressPoint[];
   primaryTitle: string;
-  secondaryTitle: string;
+  /** omit for no bars */
+  secondaryTitle?: string | null;
   summary: string;
 }) {
   // Room above the line for the tag when any week is circled.
@@ -132,6 +135,7 @@ export function ProgressChart({
                 dataKey="primary"
                 stroke={INK}
                 strokeWidth={2.5}
+                connectNulls
                 dot={(props: DotItemDotProps) => <WeekDot {...props} />}
                 isAnimationActive={false}
               >
@@ -151,6 +155,8 @@ export function ProgressChart({
             </LineChart>
           </ResponsiveContainer>
         </div>
+        {secondaryTitle ? (
+          <>
         <p className="mt-2 text-[10px] font-extrabold tracking-[0.04em] text-muted">{secondaryTitle}</p>
         <div className="h-[90px] w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -163,6 +169,8 @@ export function ProgressChart({
             </BarChart>
           </ResponsiveContainer>
         </div>
+          </>
+        ) : null}
       </div>
     </figure>
   );

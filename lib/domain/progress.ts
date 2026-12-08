@@ -323,3 +323,213 @@ export function progressHint(p: ExerciseProgress, unit: WeightUnit): string | nu
   if (!last.change) return head;
   return `${head} · ${formatPrimaryChange(last.change.primary, p.kind, unit)} VS PREV WEEK`;
 }
+
+// ───────── every metric: weight, reps, time, volume ─────────
+//
+// The headline above is one number chosen by the exercise kind. Each metric
+// below is followed on its own, for every exercise that has data for it:
+//
+//   weight — top set (kg)
+//   reps   — best set (reps), then total reps
+//   time   — best set (seconds), then total time
+//   volume — Σ reps × kg
+//
+// A week without data for a metric (e.g. no timed set that week) has no
+// value for it, and its change compares with the previous week that had one.
+
+export type MetricKey = "weight" | "reps" | "time" | "volume";
+
+/** Tab / column order. */
+export const METRIC_KEYS: readonly MetricKey[] = ["weight", "reps", "time", "volume"];
+
+/** One week of one metric, SI units (kg, reps, seconds). */
+export interface MetricValue {
+  /** best / top: top-set kg, best-set reps, best-set seconds, volume kg */
+  head: number;
+  /** the week's total (reps, seconds); null for weight and volume */
+  total: number | null;
+}
+
+export interface MetricChange {
+  head: number;
+  total: number | null;
+}
+
+export interface MetricWeek {
+  weekStart: string;
+  /** null when the week had no data for this metric */
+  value: MetricValue | null;
+  /** vs the previous week with a value; null for the first one (or with no value) */
+  change: MetricChange | null;
+  trend: Trend | null;
+}
+
+export interface MetricSeries {
+  key: MetricKey;
+  /** aligned with ExerciseProgress.weeks */
+  weeks: MetricWeek[];
+  /** the latest logged week's trend; null when it had no value or nothing to compare with */
+  trend: Trend | null;
+  /** the latest week with a value vs the first week with a value; null when they are the same week */
+  overall: MetricChange | null;
+  /** first week with a value (for "SINCE 16 NOV") */
+  firstWeekStart: string | null;
+}
+
+/** This week's value of one metric, or null when the week has no data for it. */
+export function metricValue(w: WeekStats, key: MetricKey): MetricValue | null {
+  switch (key) {
+    case "weight":
+      return w.topSet ? { head: w.topSet.weightKg, total: null } : null;
+    case "reps":
+      return w.bestReps !== null ? { head: w.bestReps, total: w.reps } : null;
+    case "time":
+      return w.bestSec !== null ? { head: w.bestSec, total: w.totalSec } : null;
+    case "volume":
+      return w.volumeKg > 0 ? { head: w.volumeKg, total: null } : null;
+  }
+}
+
+function diffValue(cur: MetricValue, prev: MetricValue): MetricChange {
+  return {
+    head: round2(cur.head - prev.head),
+    total: cur.total !== null && prev.total !== null ? round2(cur.total - prev.total) : null,
+  };
+}
+
+/** Up / down by the best (or top) number; when that is level, by the total. */
+export function metricTrend(change: MetricChange): Trend {
+  return trendOf({ primary: change.head, secondary: change.total ?? 0 });
+}
+
+export function metricSeries(weeks: readonly WeekStats[], key: MetricKey): MetricSeries {
+  const out: MetricWeek[] = [];
+  let prev: MetricValue | null = null;
+  let first: { weekStart: string; value: MetricValue } | null = null;
+  let latest: { weekStart: string; value: MetricValue } | null = null;
+  for (const w of weeks) {
+    const value = metricValue(w, key);
+    const change = value && prev ? diffValue(value, prev) : null;
+    out.push({ weekStart: w.weekStart, value, change, trend: change ? metricTrend(change) : null });
+    if (value) {
+      prev = value;
+      first ??= { weekStart: w.weekStart, value };
+      latest = { weekStart: w.weekStart, value };
+    }
+  }
+  return {
+    key,
+    weeks: out,
+    trend: out.at(-1)?.trend ?? null,
+    overall: first && latest && first.weekStart !== latest.weekStart ? diffValue(latest.value, first.value) : null,
+    firstWeekStart: first?.weekStart ?? null,
+  };
+}
+
+/** The metrics this exercise has any data for, in tab order. */
+export function availableMetrics(weeks: readonly WeekStats[]): MetricKey[] {
+  return METRIC_KEYS.filter((k) => weeks.some((w) => metricValue(w, k) !== null));
+}
+
+const KIND_METRIC: Record<ProgressKind, MetricKey> = { weighted: "weight", bodyweight: "reps", timed: "time" };
+
+/** The metric shown first: the kind's headline when it has data, else the first one that does. */
+export function defaultMetric(kind: ProgressKind, available: readonly MetricKey[]): MetricKey {
+  const k = KIND_METRIC[kind];
+  return available.includes(k) || available.length === 0 ? k : available[0]!;
+}
+
+/** Every available metric of an exercise, the headline one first in `headline`. */
+export function exerciseMetrics(p: Pick<ExerciseProgress, "kind" | "weeks">): { headline: MetricKey; series: MetricSeries[] } {
+  const available = availableMetrics(p.weeks);
+  return { headline: defaultMetric(p.kind, available), series: available.map((k) => metricSeries(p.weeks, k)) };
+}
+
+/** Labels: the tab, the best/top number, the total (null when the metric has none). */
+export const METRIC_LABELS: Record<MetricKey, { tab: string; head: string; total: string | null }> = {
+  weight: { tab: "WEIGHT", head: "TOP SET", total: null },
+  reps: { tab: "REPS", head: "BEST SET", total: "TOTAL" },
+  time: { tab: "TIME", head: "BEST SET", total: "TOTAL" },
+  volume: { tab: "VOLUME", head: "VOLUME", total: null },
+};
+
+/** The tiny name in the overview's mini trends: "KG", "REPS", "TIME", "VOL". */
+export function metricShort(key: MetricKey, unit: WeightUnit): string {
+  return key === "weight" ? U(unit) : key === "volume" ? "VOL" : METRIC_LABELS[key].tab;
+}
+
+const repsText = (n: number) => `${n} ${n === 1 ? "REP" : "REPS"}`;
+
+/** A week's value: head "42.5 KG × 8" / "10 REPS" / "1:30" / "1,240 KG", total "36 REPS" / "4:30". */
+export function formatMetric(w: WeekStats, key: MetricKey, unit: WeightUnit): { head: string; total: string | null } | null {
+  const v = metricValue(w, key);
+  if (!v) return null;
+  switch (key) {
+    case "weight":
+      return { head: formatPrimary(w, "weighted", unit), total: null };
+    case "reps":
+      return { head: repsText(v.head), total: repsText(v.total ?? 0) };
+    case "time":
+      return { head: formatSetTime(v.head), total: formatSetTime(v.total ?? 0) };
+    case "volume":
+      return { head: `${fmtInt(volumeIn(v.head, unit))} ${U(unit)}`, total: null };
+  }
+}
+
+/** A change in one metric: "+2.5 KG", "+2 REPS", "+15s", "−40 KG". */
+export function formatMetricChange(delta: number, key: MetricKey, unit: WeightUnit): string {
+  const a = Math.abs(delta);
+  switch (key) {
+    case "weight":
+      return signed(delta, `${fromKg(a, unit)} ${U(unit)}`);
+    case "reps":
+      return signed(delta, repsText(a));
+    case "time":
+      return signed(delta, formatSetTime(a));
+    case "volume":
+      return signed(delta, `${fmtInt(volumeIn(a, unit))} ${U(unit)}`);
+  }
+}
+
+/** "+2.5 KG" or, with a total, "+1 REP · +4 TOTAL" ("+15s · +1:00 TOTAL"). */
+export function formatMetricChanges(c: MetricChange, key: MetricKey, unit: WeightUnit): string {
+  const head = formatMetricChange(c.head, key, unit);
+  if (c.total === null) return head;
+  const total = key === "reps" ? signed(c.total, String(Math.abs(c.total))) : formatMetricChange(c.total, key, unit);
+  return `${head} · ${total} TOTAL`;
+}
+
+/** Chart values in display units: top set kg/lb, reps, best set seconds (total minutes), volume kg/lb. */
+export function metricChartPoint(
+  w: WeekStats,
+  key: MetricKey,
+  unit: WeightUnit,
+): { label: string; primary: number | null; secondary: number | null } {
+  const label = weekTick(w.weekStart);
+  const v = metricValue(w, key);
+  if (!v) return { label, primary: null, secondary: null };
+  switch (key) {
+    case "weight":
+      return { label, primary: fromKg(v.head, unit), secondary: null };
+    case "reps":
+      return { label, primary: v.head, secondary: v.total };
+    case "time":
+      return { label, primary: v.head, secondary: Math.round(((v.total ?? 0) / 60) * 10) / 10 };
+    case "volume":
+      return { label, primary: volumeIn(v.head, unit), secondary: null };
+  }
+}
+
+/** Chart titles for a metric: line on top, bars (the total) underneath when there is one. */
+export function metricChartTitles(key: MetricKey, unit: WeightUnit): { primary: string; secondary: string | null } {
+  switch (key) {
+    case "weight":
+      return { primary: `TOP SET (${U(unit)})`, secondary: null };
+    case "reps":
+      return { primary: "BEST SET (REPS)", secondary: "TOTAL REPS" };
+    case "time":
+      return { primary: "BEST SET (SEC)", secondary: "TOTAL TIME (MIN)" };
+    case "volume":
+      return { primary: `VOLUME (${U(unit)})`, secondary: null };
+  }
+}
