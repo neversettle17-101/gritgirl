@@ -61,21 +61,52 @@ test("log a regular in two weeks, then see the change on the progress page", asy
   await page.getByRole("button", { name: new RegExp(`^${ex}\\s*1 × 8 reps`, "i") }).click();
   await expect(page.getByTestId("progress-hint")).toContainText("TOP SET 40 KG × 8");
   await expect(page.getByLabel(`Set 1 weight in kg for ${ex}`)).toHaveValue("40");
+  await page.getByLabel(`Set 1 reps for ${ex}`).fill("10");
   await page.getByLabel(`Set 1 weight in kg for ${ex}`).fill("42.5");
   await printReceipt(page);
 
-  // The progress page now shows the change week on week and overall.
+  // The progress page now shows the change week on week and overall, for weight, reps and volume.
   await page.getByRole("link", { name: `Progress for ${ex}` }).click();
   await expect(page).toHaveURL(progressUrl);
-  await expect(page.getByTestId("latest-primary")).toHaveText("42.5 KG × 8");
+  await expect(page.getByTestId("latest-primary")).toHaveText("42.5 KG × 10");
+  await expect(page.getByTestId("latest-reps")).toContainText("10 REPS · 10 REPS TOTAL");
+  await expect(page.getByTestId("latest-volume")).toContainText("425 KG");
+  await expect(page.getByTestId("latest-time")).toHaveCount(0); // no set had a time
   await expect(page.getByTestId("week-row")).toHaveCount(2);
   const thisWeek = page.getByTestId("week-row").first();
   await expect(thisWeek).toContainText("THIS WEEK");
-  await expect(thisWeek).toContainText("+2.5 KG");
-  await expect(thisWeek).toContainText("+20 KG"); // volume 340 vs 320
+  await expect(thisWeek.locator('tr[data-metric="weight"]')).toContainText("+2.5 KG");
+  await expect(thisWeek.locator('tr[data-metric="reps"]')).toContainText("+2 REPS");
+  await expect(thisWeek.locator('tr[data-metric="volume"]')).toContainText("+105 KG"); // volume 425 vs 320
   await expect(page.getByTestId("week-row").last()).toContainText("LAST WEEK");
-  await expect(page.getByTestId("overall-change")).toContainText("+2.5 KG");
-  await expect(page.getByTestId("progress-chart")).toBeVisible();
+  await expect(page.getByTestId("week-row").last()).toContainText("FIRST WEEK");
+
+  // Metric tabs: weight first (the headline for a weighted lift), no TIME tab.
+  const tabs = page.getByRole("tablist", { name: "Progress metric" });
+  await expect(tabs.getByRole("tab")).toHaveText(["WEIGHT", "REPS", "VOLUME"]);
+  await expect(tabs.getByRole("tab", { name: "WEIGHT" })).toHaveAttribute("aria-selected", "true");
+  const panel = page.getByRole("tabpanel");
+  await expect(panel.getByTestId("metric-change")).toHaveText("+2.5 KG");
+  await expect(panel.getByTestId("overall-change")).toHaveText("+2.5 KG");
+  await expect(panel.getByTestId("progress-chart")).toBeVisible();
+  await expect(panel).toContainText("TOP SET (KG)");
+
+  await tabs.getByRole("tab", { name: "REPS" }).click();
+  await expect(tabs.getByRole("tab", { name: "REPS" })).toHaveAttribute("aria-selected", "true");
+  await expect(panel).toHaveAttribute("data-metric", "reps");
+  await expect(panel.getByTestId("metric-change")).toHaveText("+2 REPS · +2 TOTAL");
+  await expect(panel).toContainText("BEST SET (REPS)");
+  await expect(panel).toContainText("TOTAL REPS");
+
+  // Arrow keys move between tabs (and select them).
+  await page.keyboard.press("ArrowRight");
+  await expect(tabs.getByRole("tab", { name: "VOLUME" })).toBeFocused();
+  await expect(panel).toHaveAttribute("data-metric", "volume");
+  await expect(panel.getByTestId("metric-change")).toHaveText("+105 KG");
+
+  // For the PR: the page as a reviewer would see it (uploaded by CI as e2e-screenshots).
+  await tabs.getByRole("tab", { name: "REPS" }).click();
+  await page.screenshot({ path: "test-results/screenshots/progress-exercise.png", fullPage: true });
 
   // The overview (from the Regulars screen) lists it, trending up.
   await page.goto("/regulars");
@@ -83,7 +114,14 @@ test("log a regular in two weeks, then see the change on the progress page", asy
   await expect(page.getByRole("heading", { name: "Your progress" })).toBeVisible();
   const row = page.getByRole("link", { name: `Progress for ${ex}` });
   await expect(row).toContainText("+2.5 KG");
-  await expect(row.locator("[data-trend]")).toHaveAttribute("data-trend", "up");
+  await expect(row.getByTestId("headline-trend").locator("[data-trend]")).toHaveAttribute("data-trend", "up");
+  // A mini trend per metric: weight, reps and volume all up.
+  const minis = row.getByTestId("metric-trends");
+  await expect(minis).toContainText("▲KG");
+  await expect(minis).toContainText("▲REPS");
+  await expect(minis).toContainText("▲VOL");
+  await expect(minis).not.toContainText("TIME");
+  await page.screenshot({ path: "test-results/screenshots/progress-overview.png", fullPage: true });
   await row.click();
   await expect(page).toHaveURL(progressUrl);
 });
