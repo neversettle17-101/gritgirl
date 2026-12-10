@@ -25,12 +25,10 @@ export function sessionMeasures(session: ProgressSession) {
     return values.length ? Math.max(...values) : null;
   };
   const weighted = session.sets.filter((s) => recorded(s.weightKg) && s.weightKg > 0);
-  const loadedReps = weighted.filter((s) => recorded(s.reps));
   return {
     weight: weighted.length ? Math.max(...weighted.map((s) => s.weightKg!)) : null,
     reps: max("reps"),
     time: max("durationSec"),
-    volume: loadedReps.length ? Math.round(loadedReps.reduce((sum, s) => sum + s.weightKg! * s.reps!, 0) * 100) / 100 : null,
   };
 }
 
@@ -73,6 +71,15 @@ export function performanceText(p: Performance | null, unit: WeightUnit): string
   if (kind === "timed") return formatSetTime(set.durationSec!);
   if (kind === "bodyweight") return `${set.reps} reps`;
   return `${fromKg(set.weightKg!, unit)} ${unit.toUpperCase()}${set.reps !== null ? ` × ${set.reps}` : " · reps not recorded"}`;
+}
+
+/** The graph's reps and label come from the same real set, including at an unchanged load. */
+export function setChartPoint(session: ProgressSession, tracking: Tracking, unit: WeightUnit) {
+  const performance = sessionPerformance(session, tracking);
+  if (performance?.kind !== "weighted" || performance.set.reps === null) {
+    return { primary: null, annotation: undefined };
+  }
+  return { primary: performance.set.reps, annotation: performanceText(performance, unit) };
 }
 
 const signed = (n: number) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n)}`;

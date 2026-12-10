@@ -114,7 +114,7 @@ export function MetricSwitcher({
           ) : null}
         </dl> : null}
         <div className="mt-3 overflow-x-auto">
-          <div style={{ minWidth: showChanges ? undefined : Math.max(0, current.points.length * 68) }}>
+          <div style={{ minWidth: showChanges ? undefined : current.key === "sets" ? (current.points.length > 3 ? current.points.length * 112 : undefined) : current.points.length * 68 }}>
             <ProgressChart
               // remount per metric so Recharts starts from a clean scale
               key={current.key}
@@ -127,7 +127,7 @@ export function MetricSwitcher({
             />
           </div>
         </div>
-        {!showChanges && current.points.length > 4 ? <p className="mt-1 text-[10px] text-muted">Scroll sideways to see every workout.</p> : null}
+        {!showChanges && current.points.length > (current.key === "sets" ? 3 : 4) ? <p className="mt-1 text-[10px] text-muted">Scroll sideways to see every workout.</p> : null}
         {footer}
       </div>
     </div>

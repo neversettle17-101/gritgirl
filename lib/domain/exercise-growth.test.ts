@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildExerciseGrowth, growthText, performanceText, sessionPerformance, sessionMeasures, sessionsInRange } from "./exercise-growth";
+import { buildExerciseGrowth, growthText, performanceText, sessionPerformance, sessionMeasures, sessionsInRange, setChartPoint } from "./exercise-growth";
 import type { ExerciseHistory, ProgressSession, ProgressSet } from "./progress";
 
 const set = (reps: number | null, weightKg: number | null = null, durationSec: number | null = null): ProgressSet => ({ reps, weightKg, durationSec });
@@ -7,9 +7,19 @@ const session = (date: string, sets: ProgressSet[], activityId = date): Progress
 const history = (sessions: ProgressSession[], tracking: ExerciseHistory["tracking"] = "reps"): ExerciseHistory => ({ exerciseId: "squat", name: "Squat", tracking, sessions });
 
 describe("exercise growth", () => {
-  it("retains measurements from different sets, including workout volume", () => {
-    expect(sessionMeasures(session("2026-12-10", [set(5, 40), set(12, 20, 45), set(null, null, 60)]))).toEqual({ weight: 40, reps: 12, time: 60, volume: 440 });
-    expect(sessionMeasures(session("2026-12-10", [set(8)]))).toEqual({ weight: null, reps: 8, time: null, volume: null });
+  it("retains weight, reps and time from different sets", () => {
+    expect(sessionMeasures(session("2026-12-10", [set(5, 40), set(12, 20, 45), set(null, null, 60)]))).toEqual({ weight: 40, reps: 12, time: 60 });
+    expect(sessionMeasures(session("2026-12-10", [set(8)]))).toEqual({ weight: null, reps: 8, time: null });
+  });
+
+  it("plots more reps at the same weight as rising points with paired labels", () => {
+    const points = [session("2026-12-03", [set(3, 40), set(12, 20)]), session("2026-12-10", [set(6, 40), set(12, 20)])].map((s) => setChartPoint(s, "reps", "kg"));
+    expect(points).toEqual([{ primary: 3, annotation: "40 KG × 3" }, { primary: 6, annotation: "40 KG × 6" }]);
+  });
+
+  it("keeps paired graph gaps for missing reps, and converts labels to the selected unit", () => {
+    expect(setChartPoint(session("2026-12-10", [set(null, 50), set(8, 40)]), "reps", "kg")).toEqual({ primary: null, annotation: undefined });
+    expect(setChartPoint(session("2026-12-10", [set(6, 40)]), "reps", "lb")).toEqual({ primary: 6, annotation: "88.2 LB × 6" });
   });
 
   it("filters rolling month and three-month history without changing the lifetime baseline", () => {

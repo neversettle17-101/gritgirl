@@ -10,6 +10,9 @@ import { randomUUID } from "node:crypto";
  * service-role key, to see the "blood bank down" circle on the chart.
  */
 
+// App Router keeps previous pages mounted but hidden during navigation.
+const currentPage = (page: Page) => page.getByRole("main").filter({ visible: true });
+
 const tag = () => Math.random().toString(36).slice(2, 7).toUpperCase();
 
 /** Today in the test user's time zone (user_settings default: Asia/Kolkata), minus `days`. */
@@ -48,10 +51,10 @@ test("log a regular in two weeks, then see the change on the progress page", asy
   // The receipt links each exercise to its progress: one week so far.
   await page.getByRole("link", { name: `Progress for ${ex}` }).click();
   await expect(page.getByRole("heading", { name: ex })).toBeVisible();
-  await expect(page.getByTestId("exercise-growth")).toContainText("Your starting point");
-  await expect(page.getByTestId("session-row")).toHaveCount(1);
-  await expect(page.getByTestId("starting-performance")).toHaveText("40 KG × 8");
-  await expect(page.getByTestId("progress-chart")).toHaveCount(1);
+  await expect(currentPage(page).getByTestId("exercise-growth")).toContainText("Your starting point");
+  await expect(currentPage(page).getByTestId("session-row")).toHaveCount(1);
+  await expect(currentPage(page).getByTestId("starting-performance")).toHaveText("40 KG × 8");
+  await expect(currentPage(page).getByTestId("progress-chart")).toHaveCount(1);
   const progressUrl = page.url();
 
   // Week 2 (today): ring the regular up from the Regulars screen, it is
@@ -61,7 +64,7 @@ test("log a regular in two weeks, then see the change on the progress page", asy
   await card.getByRole("link", { name: `Ring up ${name}` }).click();
   await expect(page.getByText(`FROM REGULAR: ${name.toUpperCase()}`)).toBeVisible();
   await page.getByRole("button", { name: new RegExp(`^${ex}\\s*1 × 8 reps`, "i") }).click();
-  await expect(page.getByTestId("progress-hint")).toContainText("TOP SET 40 KG × 8");
+  await expect(currentPage(page).getByTestId("progress-hint")).toContainText("TOP SET 40 KG × 8");
   await expect(page.getByLabel(`Set 1 weight in kg for ${ex}`)).toHaveValue("40");
   await page.getByLabel(`Set 1 reps for ${ex}`).fill("10");
   await page.getByLabel(`Set 1 weight in kg for ${ex}`).fill("42.5");
@@ -70,20 +73,21 @@ test("log a regular in two weeks, then see the change on the progress page", asy
   // Starting and latest are real session sets; growth is always since the first workout.
   await page.getByRole("link", { name: `Progress for ${ex}` }).click();
   await expect(page).toHaveURL(progressUrl);
-  await expect(page.getByTestId("starting-performance")).toHaveText("40 KG × 8");
-  await expect(page.getByTestId("latest-performance")).toHaveText("42.5 KG × 10");
-  await expect(page.getByTestId("exercise-growth")).toHaveText("+2.5 KG · +2 reps");
-  await expect(page.getByTestId("session-row")).toHaveCount(2);
-  await expect(page.getByTestId("session-row").first()).toContainText("42.5 KG · 10 reps");
-  await expect(page.getByTestId("session-row").last()).toContainText("STARTING WORKOUT");
+  await expect(currentPage(page).getByTestId("starting-performance")).toHaveText("40 KG × 8");
+  await expect(currentPage(page).getByTestId("latest-performance")).toHaveText("42.5 KG × 10");
+  await expect(currentPage(page).getByTestId("exercise-growth")).toHaveText("+2.5 KG · +2 reps");
+  await expect(currentPage(page).getByTestId("session-row")).toHaveCount(2);
+  await expect(currentPage(page).getByTestId("session-row").first()).toContainText("42.5 KG · 10 reps");
+  await expect(currentPage(page).getByTestId("session-row").last()).toContainText("STARTING WORKOUT");
 
-  // Metric tabs: weight first (the headline for a weighted lift), no TIME tab.
+  // Paired sets are the default, with independent weight and reps views; no volume.
   const tabs = page.getByRole("tablist", { name: "Progress metric" });
-  await expect(tabs.getByRole("tab")).toHaveText(["WEIGHT", "REPS", "VOLUME"]);
-  await expect(tabs.getByRole("tab", { name: "WEIGHT" })).toHaveAttribute("aria-selected", "true");
+  await expect(tabs.getByRole("tab")).toHaveText(["PERFORMANCE", "WEIGHT", "REPS"]);
+  await expect(tabs.getByRole("tab", { name: "PERFORMANCE" })).toHaveAttribute("aria-selected", "true");
   const panel = page.getByRole("tabpanel");
   await expect(panel.getByTestId("progress-chart")).toBeVisible();
-  await expect(panel).toContainText("HEAVIEST SET (KG)");
+  await expect(panel).toContainText("REPS IN HEAVIEST SET");
+  await expect(panel.getByTestId("set-point-label")).toHaveText(["40 KG × 8", "42.5 KG × 10"]);
 
   await tabs.getByRole("tab", { name: "REPS" }).click();
   await expect(tabs.getByRole("tab", { name: "REPS" })).toHaveAttribute("aria-selected", "true");
@@ -95,8 +99,8 @@ test("log a regular in two weeks, then see the change on the progress page", asy
   await expect(tabs.getByRole("tab", { name: "WEIGHT" })).toBeFocused();
   await expect(panel).toHaveAttribute("data-metric", "weight");
 
-  // Capture the detailed view for visual verification.
-  await tabs.getByRole("tab", { name: "REPS" }).click();
+  // Capture the paired-set view for visual verification.
+  await tabs.getByRole("tab", { name: "PERFORMANCE" }).click();
   await page.screenshot({ path: "test-results/screenshots/progress-exercise.png", fullPage: true });
 
   // The overview lists the same start, latest and growth values.
@@ -124,7 +128,7 @@ test("the Profile page links to the progress overview", async ({ page }) => {
 test("same-day workouts show growth for weighted, bodyweight and timed exercises", async ({ page }) => {
   const suffix = tag();
   const exercises = [
-    { id: randomUUID(), name: `Squat ${suffix}`, tracking: "reps", start: { reps: 8, weightKg: 30 }, latest: { reps: 10, weightKg: 40 }, growth: "+10 KG · +2 reps", firstText: "30 KG × 8", latestText: "40 KG × 10" },
+    { id: randomUUID(), name: `Squat ${suffix}`, tracking: "reps", start: { reps: 3, weightKg: 40 }, latest: { reps: 6, weightKg: 40 }, growth: "±0 KG · +3 reps", firstText: "40 KG × 3", latestText: "40 KG × 6" },
     { id: randomUUID(), name: `Push-ups ${suffix}`, tracking: "reps", start: { reps: 6 }, latest: { reps: 12 }, growth: "+6 reps", firstText: "6 reps", latestText: "12 reps" },
     { id: randomUUID(), name: `Plank ${suffix}`, tracking: "time", start: { durationSec: 20 }, latest: { durationSec: 45 }, growth: "+25 seconds", firstText: "20s", latestText: "45s" },
   ];
@@ -152,9 +156,13 @@ test("same-day workouts show growth for weighted, bodyweight and timed exercises
     for (const ex of exercises) {
       await page.getByRole("link", { name: `Progress for ${ex.name}` }).click();
       await expect(page.getByRole("heading", { name: ex.name })).toBeVisible();
-      await expect(page.getByTestId("session-row")).toHaveCount(2);
-      await expect(page.getByTestId("progress-chart")).toBeVisible();
-      await expect(page.getByTestId("exercise-growth")).toHaveText(ex.growth);
+      await expect(currentPage(page).getByTestId("session-row")).toHaveCount(2);
+      await expect(currentPage(page).getByTestId("progress-chart")).toBeVisible();
+      await expect(currentPage(page).getByTestId("exercise-growth")).toHaveText(ex.growth);
+      if (ex.name.startsWith("Squat")) {
+        await expect(currentPage(page).getByTestId("metric-panel")).toHaveAttribute("data-metric", "sets");
+        await expect(currentPage(page).getByTestId("set-point-label")).toHaveText(["40 KG × 3", "40 KG × 6"]);
+      }
       await page.getByRole("link", { name: "Back to progress" }).click();
     }
   } finally {
@@ -174,26 +182,26 @@ test("history ranges preserve lifetime growth, all recorded metrics, and unit se
       } })).ok()).toBeTruthy();
     }
     await page.goto(`/progress/${ex.id}`);
-    await expect(page.getByTestId("session-row")).toHaveCount(3);
-    await expect(page.getByTestId("exercise-growth")).toHaveText("+10 KG · +2 reps");
+    await expect(currentPage(page).getByTestId("session-row")).toHaveCount(3);
+    await expect(currentPage(page).getByTestId("exercise-growth")).toHaveText("+10 KG · +2 reps");
     const tabs = page.getByRole("tablist", { name: "Progress metric" });
-    await expect(tabs.getByRole("tab")).toHaveText(["WEIGHT", "REPS", "TIME", "VOLUME"]);
+    await expect(tabs.getByRole("tab")).toHaveText(["PERFORMANCE", "WEIGHT", "REPS", "TIME"]);
     await tabs.getByRole("tab", { name: "TIME", exact: true }).click();
-    await expect(page.getByTestId("metric-panel")).toContainText("LONGEST SET (SECONDS)");
+    await expect(currentPage(page).getByTestId("metric-panel")).toContainText("LONGEST SET (SECONDS)");
     const ranges = page.getByRole("group", { name: "History range" });
     await ranges.getByRole("button", { name: "1 month", exact: true }).click();
-    await expect(page.getByTestId("session-row")).toHaveCount(1);
-    await expect(page.getByTestId("exercise-growth")).toHaveText("+10 KG · +2 reps");
+    await expect(currentPage(page).getByTestId("session-row")).toHaveCount(1);
+    await expect(currentPage(page).getByTestId("exercise-growth")).toHaveText("+10 KG · +2 reps");
     await ranges.getByRole("button", { name: "3 months", exact: true }).click();
-    await expect(page.getByTestId("session-row")).toHaveCount(2);
+    await expect(currentPage(page).getByTestId("session-row")).toHaveCount(2);
     await ranges.getByRole("button", { name: "Since started", exact: true }).click();
-    await expect(page.getByTestId("session-row")).toHaveCount(3);
+    await expect(currentPage(page).getByTestId("session-row")).toHaveCount(3);
 
     expect((await page.request.patch("/api/profile", { data: { weightUnit: "lb" } })).ok()).toBeTruthy();
     await page.reload();
-    await expect(page.getByTestId("starting-performance")).toHaveText("66.1 LB × 8");
-    await expect(page.getByTestId("latest-performance")).toHaveText("88.2 LB × 10");
-    await expect(page.getByTestId("exercise-growth")).toHaveText("+22.1 LB · +2 reps");
+    await expect(currentPage(page).getByTestId("starting-performance")).toHaveText("66.1 LB × 8");
+    await expect(currentPage(page).getByTestId("latest-performance")).toHaveText("88.2 LB × 10");
+    await expect(currentPage(page).getByTestId("exercise-growth")).toHaveText("+22.1 LB · +2 reps");
   } finally {
     await page.request.patch("/api/profile", { data: { weightUnit: "kg" } });
     for (const id of ids) await page.request.delete(`/api/activities/${id}`);
@@ -248,17 +256,17 @@ test("a week with a session on a period day is circled on the progress chart", a
 
   try {
     await page.goto(progressUrl);
-    await expect(page.getByTestId("session-row")).toHaveCount(2);
-    const chart = page.getByTestId("progress-chart");
+    await expect(currentPage(page).getByTestId("session-row")).toHaveCount(2);
+    const chart = currentPage(page).getByTestId("progress-chart");
     await expect(chart).toHaveAttribute("aria-label", /circled/);
     await expect(chart.getByTestId("period-point")).toHaveCount(1);
     await expect(chart.getByText("BLOOD BANK DOWN", { exact: true })).toHaveCount(1);
-    const notes = page.getByTestId("period-notes");
+    const notes = currentPage(page).getByTestId("period-notes");
     // Only the period day that had a session is listed.
     await expect(notes.getByText(/^BLOOD BANK DOWN · /)).toHaveText(`BLOOD BANK DOWN · ${dayMonth(today)}`);
     await expect(notes).toContainText("Circled workouts fell on a logged period day.");
-    await expect(page.getByTestId("session-row").first()).toContainText("(period day)");
-    await expect(page.getByTestId("session-row").last()).not.toContainText("(period day)");
+    await expect(currentPage(page).getByTestId("session-row").first()).toContainText("(period day)");
+    await expect(currentPage(page).getByTestId("session-row").last()).not.toContainText("(period day)");
 
     // The overview marks the row whose latest week had a period day.
     await page.goto("/progress");
@@ -269,10 +277,10 @@ test("a week with a session on a period day is circled on the progress chart", a
       (await db.from("user_settings").upsert({ user_id: userId, cycle_circle_progress: false }, { onConflict: "user_id" })).error,
     ).toBeNull();
     await page.goto(progressUrl);
-    await expect(page.getByTestId("progress-chart")).toBeVisible();
-    await expect(page.getByTestId("period-point")).toHaveCount(0);
-    await expect(page.getByTestId("period-notes")).toHaveCount(0);
-    await expect(page.getByTestId("progress-chart")).not.toHaveAttribute("aria-label", /circled/);
+    await expect(currentPage(page).getByTestId("progress-chart")).toBeVisible();
+    await expect(currentPage(page).getByTestId("period-point")).toHaveCount(0);
+    await expect(currentPage(page).getByTestId("period-notes")).toHaveCount(0);
+    await expect(currentPage(page).getByTestId("progress-chart")).not.toHaveAttribute("aria-label", /circled/);
   } finally {
     await db.from("period_days").delete().eq("user_id", userId).in("date", rows.map((r) => r.date));
     await db.from("user_settings").update({ cycle_circle_progress: true }).eq("user_id", userId);
