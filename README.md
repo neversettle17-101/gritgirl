@@ -37,10 +37,20 @@ and when you last completed it.
 
 Track running distance, time, run counts and average pace across logged weeks.
 Explore strength progress for individual exercises to see how your weights,
-reps and timed efforts change over time.
+reps and timed efforts change over time. Compare your starting and latest
+performance, then explore your full history or focus on the last one or three
+months. Weight and reps stay paired on the performance chart.
 
 Open **Your progress** from Profile to explore your runs and lifts. Progress
 views use your preferred units and first day of the week.
+
+<img src="docs/screenshots/exercise-overview.webp" alt="Exercise progress overview comparing starting and latest squat and push-up performance" width="390" />
+
+*Exercise overview with invented workout data.*
+
+<img src="docs/screenshots/exercise-performance.webp" alt="Performance chart showing the same 40 kg load progressing from 3 to 4 to 6 reps, with a sample period-day marker" width="620" />
+
+*Performance history with invented workouts and a sample cycle marker.*
 
 ## Share your week
 
@@ -55,6 +65,11 @@ and highlights from your runs and lifts.
 
 Choose kilometres or miles, kilograms or pounds, and your preferred week start.
 Keep your profile and body-weight entries together with your training history.
+See your consistency over the last 28 days, with each training day marked once.
+
+<img src="docs/screenshots/consistency.webp" alt="Profile consistency card showing three sample training days marked across the last 28 days" width="390" />
+
+*Consistency preview with invented workout data.*
 
 ## Technical details
 
