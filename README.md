@@ -73,26 +73,10 @@ See your consistency over the last 28 days, with each training day marked once.
 
 ## Technical details
 
-Built with Next.js, TypeScript, Tailwind CSS and Supabase, with Drizzle for
-database access, Vitest for tests and Playwright for browser checks.
+Built with Next.js, TypeScript, Tailwind CSS and Supabase.
 
-To run locally, install Node.js 22 or newer, pnpm and Docker, then run:
+See the [technical reference](docs/technical.md) for local setup, architecture,
+environment variables, scripts, testing, database design and the API reference.
 
-```bash
-pnpm install
-pnpm db:start
-pnpm env:local
-pnpm seed:exercises
-pnpm dev
-```
-
-Open <http://localhost:3000>. Sign in with an email magic link from the local
-Mailpit inbox at <http://127.0.0.1:54324>.
-
-Useful checks: `pnpm lint`, `pnpm typecheck` and `pnpm test`. Database and browser
-checks are available through `pnpm test:db` and `pnpm test:e2e` and require the
-local stack. Database migrations live in `db/migrations/`.
-
-The exercise library includes public-domain data from
-[free-exercise-db](https://github.com/yuhonas/free-exercise-db), licensed under
-The Unlicense. See [the library notes](data/vendor/free-exercise-db/README.md).
+The exercise library uses public-domain data from
+[free-exercise-db](https://github.com/yuhonas/free-exercise-db) (The Unlicense).
