@@ -7,6 +7,7 @@ import {
   Line,
   LineChart,
   ResponsiveContainer,
+  Tooltip,
   useChartHeight,
   useChartWidth,
   XAxis,
@@ -108,12 +109,16 @@ export function ProgressChart({
   primaryTitle,
   secondaryTitle,
   summary,
+  connectNulls = true,
+  valueLabels = true,
 }: {
   points: ProgressPoint[];
   primaryTitle: string;
   /** omit for no bars */
   secondaryTitle?: string | null;
   summary: string;
+  connectNulls?: boolean;
+  valueLabels?: boolean;
 }) {
   // Room above the line for the tag when any week is circled.
   const circled = points.some((p) => p.period);
@@ -129,17 +134,18 @@ export function ProgressChart({
               accessibilityLayer={false}
             >
               <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: INK, strokeWidth: 2 }} tick={tick} interval="preserveStartEnd" />
-              <YAxis hide domain={["dataMin - 1", "dataMax + 1"]} />
+              <YAxis hide={valueLabels} width={32} tick={tick} tickLine={false} axisLine={false} domain={["dataMin - 1", "dataMax + 1"]} />
+              {!valueLabels ? <Tooltip formatter={(value) => [value, primaryTitle]} contentStyle={{ background: PAPER, border: `1px solid ${INK}`, fontSize: 10 }} /> : null}
               <Line
                 type="linear"
                 dataKey="primary"
                 stroke={INK}
                 strokeWidth={2.5}
-                connectNulls
+                connectNulls={connectNulls}
                 dot={(props: DotItemDotProps) => <WeekDot {...props} />}
                 isAnimationActive={false}
               >
-                <LabelList dataKey="primary" position="top" style={{ ...tick, fontSize: 10 }} />
+                {valueLabels ? <LabelList dataKey="primary" position="top" style={{ ...tick, fontSize: 10 }} /> : null}
               </Line>
               {circled ? (
                 <Line
@@ -149,6 +155,7 @@ export function ProgressChart({
                   dot={(props: DotItemDotProps) => <PeriodTag {...props} />}
                   activeDot={false}
                   legendType="none"
+                  tooltipType="none"
                   isAnimationActive={false}
                 />
               ) : null}

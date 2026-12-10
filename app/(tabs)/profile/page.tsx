@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { TornEdge } from "@/components/ledger/ledger-shell";
 import { BodyWeightCard } from "@/components/profile/body-weight-card";
 import { CycleDesk } from "@/components/profile/cycle-desk";
+import { ConsistencyCard } from "@/components/profile/consistency-card";
 import { ProfileEditor } from "@/components/profile/profile-editor";
 import { SignedInAs } from "@/components/signed-in-as";
 import { requirePageSession } from "@/lib/activities/page-data";
@@ -71,9 +72,13 @@ async function ProfileBody() {
         href="/progress?from=profile"
         className="mt-5 flex h-[54px] items-center justify-between bg-ink px-4 text-sm font-extrabold tracking-[0.04em] text-white hover:bg-blue"
       >
-        <span>YOUR PROGRESS, WEEK BY WEEK</span>
+        <span>YOUR GROWTH, EXERCISE BY EXERCISE</span>
         <span aria-hidden="true">→</span>
       </Link>
+
+      <Suspense fallback={<div aria-busy="true" className="mt-5 h-32 animate-pulse bg-paper/40" />}>
+        <ConsistencyCard />
+      </Suspense>
 
       <div className="mt-5 flex flex-col gap-5">
         <CycleDesk
