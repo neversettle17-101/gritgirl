@@ -17,6 +17,10 @@ you pick up where you left off, and strength drafts survive a page reload.
 Browse Day, Week, Month and Year views to see your workouts, totals and streaks.
 Move between a single session and the bigger picture of your training.
 
+<img src="docs/screenshots/week-ledger.webp" alt="Weekly ledger with daily activity bars, run, walk and strength entries, and weekly totals" width="390" />
+
+*Weekly ledger preview with invented workout data.*
+
 ## Keep your cycle in view
 
 Log period days and see cycle information alongside your workouts. Choose
