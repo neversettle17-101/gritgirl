@@ -29,11 +29,13 @@ export function MetricSwitcher({
   panels,
   initial,
   footer,
+  showChanges = true,
 }: {
   panels: MetricPanel[];
   initial: string;
   /** under the chart in every panel (the period notes) */
   footer?: ReactNode;
+  showChanges?: boolean;
 }) {
   const [selected, setSelected] = useState(panels.some((p) => p.key === initial) ? initial : panels[0]?.key);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -95,7 +97,7 @@ export function MetricSwitcher({
         data-testid="metric-panel"
         data-metric={current.key}
       >
-        <dl className="mt-2 mb-2 text-[11px] leading-[1.6]">
+        {showChanges ? <dl className="mt-2 mb-2 text-[11px] leading-[1.6]">
           <div className="flex justify-between gap-3">
             <dt>VS PREV WEEK</dt>
             <dd className="text-right font-extrabold" data-testid="metric-change">
@@ -110,15 +112,22 @@ export function MetricSwitcher({
               </dd>
             </div>
           ) : null}
-        </dl>
-        <ProgressChart
-          // remount per metric so Recharts starts from a clean scale
-          key={current.key}
-          points={current.points}
-          primaryTitle={current.primaryTitle}
-          secondaryTitle={current.secondaryTitle}
-          summary={current.summary}
-        />
+        </dl> : null}
+        <div className="mt-3 overflow-x-auto">
+          <div style={{ minWidth: showChanges ? undefined : current.key === "sets" ? (current.points.length > 3 ? current.points.length * 112 : undefined) : current.points.length * 68 }}>
+            <ProgressChart
+              // remount per metric so Recharts starts from a clean scale
+              key={current.key}
+              points={current.points}
+              primaryTitle={current.primaryTitle}
+              secondaryTitle={current.secondaryTitle}
+              summary={current.summary}
+              connectNulls={showChanges}
+              valueLabels={showChanges}
+            />
+          </div>
+        </div>
+        {!showChanges && current.points.length > (current.key === "sets" ? 3 : 4) ? <p className="mt-1 text-[10px] text-muted">Scroll sideways to see every workout.</p> : null}
         {footer}
       </div>
     </div>
