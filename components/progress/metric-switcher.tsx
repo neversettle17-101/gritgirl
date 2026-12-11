@@ -61,7 +61,7 @@ export function MetricSwitcher({
   const panelId = `${id}-panel`;
 
   return (
-    <div className="mt-2 bg-paper px-3 pt-3 pb-2 text-ink shadow-[0_12px_30px_rgba(0,0,0,0.25)]">
+    <div className="mt-4 bg-paper px-3 pt-3 pb-2 text-ink shadow-[0_12px_30px_rgba(0,0,0,0.25)]">
       {panels.length > 1 ? (
         <div role="tablist" aria-label="Progress metric" className="flex border-b-2 border-dashed border-ink" data-testid="metric-tabs">
           {panels.map((p, i) => {
@@ -127,7 +127,7 @@ export function MetricSwitcher({
             />
           </div>
         </div>
-
+        {!showChanges && current.points.length > (current.key === "sets" ? 3 : 4) ? <p className="mt-1 text-[10px] text-muted">Scroll sideways to see every workout.</p> : null}
         {footer}
       </div>
     </div>

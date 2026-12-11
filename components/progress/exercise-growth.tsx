@@ -12,22 +12,22 @@ import { formatSetTime, fromKg, type WeightUnit } from "@/lib/domain/units";
 export function GrowthComparison({ growth, unit }: { growth: ExerciseGrowth; unit: WeightUnit }) {
   return (
     <div data-testid="growth-comparison">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 py-2">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 py-3">
         <div>
           <p className="text-[10px] font-extrabold tracking-wider text-muted">STARTED</p>
-          <p className="mt-0.5 text-sm font-extrabold" data-testid="starting-performance">{performanceText(growth.start, unit)}</p>
-          <p className="mt-0.5 text-[10px] text-muted">{growth.first ? growthDate(growth.first.date) : "—"}</p>
+          <p className="mt-1 text-sm font-extrabold" data-testid="starting-performance">{performanceText(growth.start, unit)}</p>
+          <p className="mt-1 text-[10px] text-muted">{growth.first ? growthDate(growth.first.date) : "—"}</p>
         </div>
-        <span aria-hidden="true" className="text-lg text-muted">→</span>
+        <span aria-hidden="true" className="text-xl text-muted">→</span>
         <div className="text-right">
           <p className="text-[10px] font-extrabold tracking-wider text-muted">LATEST</p>
-          <p className="mt-0.5 text-sm font-extrabold" data-testid="latest-performance">{performanceText(growth.current, unit)}</p>
-          <p className="mt-0.5 text-[10px] text-muted">{growth.latest ? growthDate(growth.latest.date) : "—"}</p>
+          <p className="mt-1 text-sm font-extrabold" data-testid="latest-performance">{performanceText(growth.current, unit)}</p>
+          <p className="mt-1 text-[10px] text-muted">{growth.latest ? growthDate(growth.latest.date) : "—"}</p>
         </div>
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-dashed border-rule pt-2">
-        <p className="text-[9px] font-extrabold tracking-wider text-muted">CHANGE</p>
-        <p className="text-xs font-extrabold" data-testid="exercise-growth">{growthText(growth, unit)}</p>
+      <div className="border-t border-dashed border-rule pt-2.5">
+        <p className="text-[9px] font-extrabold tracking-wider text-muted">SINCE YOUR FIRST WORKOUT</p>
+        <p className="mt-1 text-xs font-extrabold" data-testid="exercise-growth">{growthText(growth, unit)}</p>
       </div>
     </div>
   );
@@ -41,15 +41,13 @@ export function ExerciseGrowthList({ histories, unit, periodDates = [] }: { hist
         const period = growth.latest && periodDates.includes(growth.latest.date);
         return (
           <li key={history.exerciseId} className="bg-paper text-ink shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
-            <Link href={`/progress/${history.exerciseId}`} aria-label={`Progress for ${history.name}`} className="block px-4 py-3 hover:bg-yellow/20 focus-visible:outline-4 focus-visible:outline-yellow">
+            <Link href={`/progress/${history.exerciseId}`} aria-label={`Progress for ${history.name}`} className="block p-4 hover:bg-yellow/20 focus-visible:outline-4 focus-visible:outline-yellow">
               <div className="flex items-start justify-between gap-3">
                 <h3 className="min-w-0 text-base font-extrabold break-words uppercase">{history.name}</h3>
-                <span className="flex shrink-0 items-center gap-2">
-                  {period ? <span data-testid="period-session"><BloodDrop width={12} /><span className="sr-only">Period day in latest workout</span></span> : null}
-                  <span aria-hidden="true" className="text-xs font-extrabold text-blue">↗</span>
-                </span>
+                {period ? <span data-testid="period-session"><BloodDrop width={12} /><span className="sr-only">Period day in latest workout</span></span> : null}
               </div>
               <GrowthComparison growth={growth} unit={unit} />
+              <p className="mt-3 text-[10px] font-extrabold tracking-wider text-blue">VIEW HISTORY <span aria-hidden="true">↗</span></p>
             </Link>
           </li>
         );
@@ -66,7 +64,7 @@ export function ExerciseGrowthDetail({ history, unit, today, periodDates = [] }:
   const sets = sessions.map((s) => setChartPoint(s, history.tracking, unit));
   const ranges = [{ key: "all", label: "Since started" }, { key: "month", label: "1 month" }, { key: "quarter", label: "3 months" }] as const;
   const definitions = [
-    { key: "sets", tab: "PERFORMANCE", title: "REPS IN HEAVIEST SET", value: (i: number) => sets[i]!.primary },
+    { key: "sets", tab: "PERFORMANCE", title: "REPS IN HEAVIEST SET · WEIGHT AT EACH POINT", value: (i: number) => sets[i]!.primary },
     { key: "weight", tab: "WEIGHT", title: `HEAVIEST SET (${unit.toUpperCase()})`, value: (i: number) => measures[i]!.weight === null ? null : fromKg(measures[i]!.weight!, unit) },
     { key: "reps", tab: "REPS", title: "BEST SET (REPS)", value: (i: number) => measures[i]!.reps },
     { key: "time", tab: "TIME", title: "LONGEST SET (SECONDS)", value: (i: number) => measures[i]!.time },
@@ -81,20 +79,22 @@ export function ExerciseGrowthDetail({ history, unit, today, periodDates = [] }:
   const initial = growth.current?.kind === "timed" ? "time" : panels.some((p) => p.key === "sets") ? "sets" : growth.current?.kind === "weighted" ? "weight" : "reps";
   return (
     <>
-      <div role="group" aria-label="History range" className="mt-4 flex gap-1">
-        {ranges.map((r) => <button key={r.key} type="button" aria-pressed={range === r.key} onClick={() => setRange(r.key)} className={`min-h-9 flex-1 px-2 text-[11px] font-extrabold ${range === r.key ? "bg-paper text-ink" : "bg-ink/30 text-white hover:bg-ink"}`}>{r.label}</button>)}
+      <h2 className="mt-5 text-xs font-extrabold tracking-wider text-white">PERFORMANCE HISTORY</h2>
+      <div role="group" aria-label="History range" className="mt-3 flex gap-1">
+        {ranges.map((r) => <button key={r.key} type="button" aria-pressed={range === r.key} onClick={() => setRange(r.key)} className={`min-h-10 flex-1 px-2 text-[11px] font-extrabold ${range === r.key ? "bg-paper text-ink" : "bg-ink/30 text-white hover:bg-ink"}`}>{r.label}</button>)}
       </div>
       {panels.length ? <MetricSwitcher panels={panels} initial={initial} showChanges={false} footer={hits.length ? (
         <div data-testid="period-notes" className="mt-2 border-t border-dashed border-rule pt-2 text-[10px] leading-relaxed text-blood-ink">
           <p className="font-extrabold text-blood">BLOOD BANK DOWN · {formatPeriodDates(hits)}</p>
-          <p className="mt-0.5">Circled workouts fell on a logged period day.</p>
+          <p className="mt-1">Circled workouts fell on a logged period day. Your recorded performance stays visible for context.</p>
         </div>
-      ) : undefined} /> : <p role="status" className="mt-3 bg-paper p-4 text-xs">{sessions.length ? "Log reps, weight, or time to see a chart." : "No workouts in this range."}</p>}
-      <section aria-label="Growth since your first workout" className="mt-4 bg-paper px-4 py-3 text-ink shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
+      ) : undefined} /> : <p role="status" className="mt-3 bg-paper p-4 text-xs">{sessions.length ? "Add reps, weight, or hold time to see your chart." : "No workouts in this range. Choose Since started to see your full history."}</p>}
+      <section aria-label="Growth since your first workout" className="mt-5 bg-paper p-4 text-ink shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
         <GrowthComparison growth={growth} unit={unit} />
       </section>
-      <section aria-label="Workout history" className="mt-4 bg-paper p-4 text-ink">
+      <section aria-label="Workout history" className="mt-5 bg-paper p-4 text-ink">
         <h2 className="border-b-2 border-dashed border-ink pb-2 text-xs font-extrabold tracking-wider">WORKOUT HISTORY</h2>
+        <p className="mt-2 text-[10px] text-muted">Latest first · every recorded set</p>
         <ol className="mt-2">
           {[...sessions].reverse().map((s) => (
             <li key={s.activityId} data-testid="session-row" className="border-b border-dotted border-rule py-3 last:border-0">

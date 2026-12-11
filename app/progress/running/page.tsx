@@ -24,6 +24,7 @@ export default function RunningProgressPage() {
         <BackButton href="/progress" label="Back to progress" /><span>PROGRESS</span>
       </div>
       <h1 className="mt-2.5 font-display text-[40px] leading-[0.95] font-extrabold tracking-tight text-white">Running progress</h1>
+      <p className="mt-1.5 text-xs text-[#E3E9FA]">Every run on the books, week by week.</p>
       <Suspense fallback={<div aria-busy="true" className="mt-4 h-80 animate-pulse bg-paper/40" />}><RunningBody /></Suspense>
     </main>
   );

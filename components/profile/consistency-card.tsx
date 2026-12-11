@@ -26,7 +26,7 @@ export function ConsistencySummary({ activityDates, today }: { activityDates: st
           return <span key={date} title={`${formatReceiptDate(date)}: ${dates.has(date) ? "trained" : "no workout logged"}`} className={`h-3 ${dates.has(date) ? "bg-blue" : "bg-ink/10"}`} />;
         })}
       </div>
-      <p className="mt-2 text-[10px] text-muted">Marked days have a logged workout.</p>
+      <p className="mt-2 text-[10px] leading-relaxed text-muted">Each marked day has a logged workout. Multiple workouts count as one day. Rest days belong here too.</p>
     </section>
   );
 }

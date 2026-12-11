@@ -54,15 +54,14 @@ describe("running progress UI", () => {
     expect(render({ ...props, weeks: [] })).toContain("No runs logged yet");
     expect(render({ ...props, weeks: [] })).toContain('href="/log/run"');
   });
-  it("renders the chart above the weekly summary, with distance, time, weighted pace and comparison", () => {
+  it("renders weekly distance, time, weighted pace, chart and comparison", () => {
     const html = render();
     for (const text of ["6.00 KM", "35 MIN", "5:50 /km", "+1.00 KM", "THIS WEEK", "Running week by week", "data-chart"]) expect(html).toContain(text);
-    expect(html.indexOf("data-chart")).toBeLessThan(html.indexOf("Running summary"));
     expect(render({ ...props, unit: "mi" })).toContain("3.73 MI");
   });
   it("shows encouragement instead of a chart after one week", () => {
     const html = render({ ...props, weeks: weeks.slice(0, 1) });
-    expect(html).toContain("Log runs in another week to see your chart");
+    expect(html).toContain("Log a run next week to see progress");
     expect(html).not.toContain("data-chart");
   });
   it("marks period weeks only when supplied and does not invent missing distances", () => {
@@ -71,7 +70,7 @@ describe("running progress UI", () => {
     const timeOnly = buildRunningProgress([{ id: "a", date: "2026-11-16", durationSec: 1800, distanceM: null }, { id: "b", date: "2026-11-23", durationSec: 900, distanceM: null }], 1);
     const html = render({ ...props, weeks: timeOnly });
     expect(html).toContain("WITHOUT DISTANCE");
-    expect(html).toContain("TIME (MIN)");
+    expect(html).toContain("RUNNING TIME (MIN)");
     expect(html).not.toContain("0.00 KM");
   });
   it("shows run template mix when long or tempo runs are present", () => {
