@@ -40,6 +40,13 @@ export interface RunSegmentDraft {
   pace: string;
 }
 
+/** One tempo repeat: a tempo run block paired with an optional recovery block. */
+export interface TempoRepeatDraft {
+  key: string;
+  run: RunSegmentDraft;
+  recover: RunSegmentDraft;
+}
+
 export interface CardioForm {
   id: string;
   type: "running" | "walking";
@@ -57,12 +64,20 @@ export interface CardioForm {
   templateId: string | null;
   /** Tempo run structured segments. */
   warmup: RunSegmentDraft;
-  repeats: RunSegmentDraft[];
+  repeats: TempoRepeatDraft[];
   cooldown: RunSegmentDraft;
 }
 
 export function newSegmentDraft(key: string): RunSegmentDraft {
   return { key, distance: "", duration: "", pace: "" };
+}
+
+export function newTempoRepeatDraft(key: string): TempoRepeatDraft {
+  return {
+    key,
+    run: newSegmentDraft(`${key}-run`),
+    recover: newSegmentDraft(`${key}-recover`),
+  };
 }
 
 export function newCardioForm(o: {
@@ -85,19 +100,28 @@ export function newCardioForm(o: {
     notes: "",
     templateId: null,
     warmup: newSegmentDraft("warmup"),
-    repeats: [newSegmentDraft("repeat-1")],
+    repeats: [newTempoRepeatDraft("repeat-1")],
     cooldown: newSegmentDraft("cooldown"),
   };
 }
 
-/** Appends a new tempo repeat, copying the previous repeat's values for fast logging. */
-export function addTempoRepeat(repeats: readonly RunSegmentDraft[], key: string): RunSegmentDraft[] {
+/** Appends a new tempo repeat (run + recover), copying the previous repeat's values for fast logging. */
+export function addTempoRepeat(repeats: readonly TempoRepeatDraft[], key: string): TempoRepeatDraft[] {
   const prev = repeats.at(-1);
   return [
     ...repeats,
     prev
-      ? { key, distance: prev.distance, duration: prev.duration, pace: prev.pace }
-      : newSegmentDraft(key),
+      ? {
+          key,
+          run: { key: `${key}-run`, distance: prev.run.distance, duration: prev.run.duration, pace: prev.run.pace },
+          recover: {
+            key: `${key}-recover`,
+            distance: prev.recover.distance,
+            duration: prev.recover.duration,
+            pace: prev.recover.pace,
+          },
+        }
+      : newTempoRepeatDraft(key),
   ];
 }
 
@@ -123,13 +147,31 @@ export function activityToCardioForm(a: ActivityDetail, unit: DistanceUnit): Car
   const segs = a.runSegments ?? [];
 
   const warmupSeg = segs.find((s) => s.phase === "warmup");
-  const repeatSegs = segs.filter((s) => s.phase === "work");
   const cooldownSeg = segs.find((s) => s.phase === "cooldown");
 
   const warmup = warmupSeg ? segmentToDraft(warmupSeg, warmupSeg.id, unit) : newSegmentDraft("warmup");
-  const repeats = repeatSegs.length
-    ? repeatSegs.map((s) => segmentToDraft(s, s.id, unit))
-    : [newSegmentDraft("repeat-1")];
+  const parsedRepeats: TempoRepeatDraft[] = [];
+  for (const s of segs) {
+    if (s.phase === "work") {
+      parsedRepeats.push({
+        key: s.id,
+        run: segmentToDraft(s, s.id, unit),
+        recover: newSegmentDraft(`${s.id}-recover`),
+      });
+    } else if (s.phase === "recovery") {
+      const last = parsedRepeats.at(-1);
+      if (last && !last.recover.distance && !last.recover.duration && !last.recover.pace) {
+        last.recover = segmentToDraft(s, s.id, unit);
+      } else {
+        parsedRepeats.push({
+          key: s.id,
+          run: newSegmentDraft(`${s.id}-run`),
+          recover: segmentToDraft(s, s.id, unit),
+        });
+      }
+    }
+  }
+  const repeats = parsedRepeats.length ? parsedRepeats : [newTempoRepeatDraft("repeat-1")];
   const cooldown = cooldownSeg ? segmentToDraft(cooldownSeg, cooldownSeg.id, unit) : newSegmentDraft("cooldown");
 
   // For tempo runs whose stored total matches the sum of segments, leave the
@@ -292,9 +334,14 @@ export function resolveSegmentDraft(seg: RunSegmentDraft, unit: DistanceUnit): R
   };
 }
 
+export interface ResolvedTempoRepeat {
+  run: ResolvedSegment;
+  recover: ResolvedSegment;
+}
+
 export interface TempoSummary {
   warmup: ResolvedSegment;
-  repeats: ResolvedSegment[];
+  repeats: ResolvedTempoRepeat[];
   cooldown: ResolvedSegment;
   segmentDistanceM: number | null;
   segmentDurationSec: number | null;
@@ -306,10 +353,13 @@ export interface TempoSummary {
 
 export function summarizeTempoForm(f: CardioForm, unit: DistanceUnit): TempoSummary {
   const warmup = resolveSegmentDraft(f.warmup, unit);
-  const repeats = f.repeats.map((r) => resolveSegmentDraft(r, unit));
+  const repeats = f.repeats.map((r) => ({
+    run: resolveSegmentDraft(r.run, unit),
+    recover: resolveSegmentDraft(r.recover, unit),
+  }));
   const cooldown = resolveSegmentDraft(f.cooldown, unit);
 
-  const all = [warmup, ...repeats, cooldown].filter((s) => !s.empty);
+  const all = [warmup, ...repeats.flatMap((r) => [r.run, r.recover]), cooldown].filter((s) => !s.empty);
   let distSum = 0;
   let hasDist = false;
   let durSum = 0;
@@ -341,7 +391,7 @@ export function summarizeTempoForm(f: CardioForm, unit: DistanceUnit): TempoSumm
     segmentDurationSec,
     totalDistanceM: f.distance.trim() ? manualDistM : segmentDistanceM,
     totalDurationSec: f.duration.trim() ? manualDurSec : segmentDurationSec,
-    filledRepeats: repeats.filter((r) => !r.empty).length,
+    filledRepeats: repeats.filter((r) => !r.run.empty).length,
   };
 }
 
@@ -364,8 +414,11 @@ export function cardioFormToPayload(f: CardioForm, unit: DistanceUnit): CardioRe
       errors[`warmup.${k}`] = msg;
     }
     summary.repeats.forEach((r, i) => {
-      for (const [k, msg] of Object.entries(r.errors)) {
-        errors[`repeats.${i}.${k}`] = msg;
+      for (const [k, msg] of Object.entries(r.run.errors)) {
+        errors[`repeats.${i}.run.${k}`] = msg;
+      }
+      for (const [k, msg] of Object.entries(r.recover.errors)) {
+        errors[`repeats.${i}.recover.${k}`] = msg;
       }
     });
     for (const [k, msg] of Object.entries(summary.cooldown.errors)) {
@@ -386,12 +439,21 @@ export function cardioFormToPayload(f: CardioForm, unit: DistanceUnit): CardioRe
       });
     }
     for (const r of summary.repeats) {
-      if (!r.empty && Object.keys(r.errors).length === 0) {
+      if (!r.run.empty && Object.keys(r.run.errors).length === 0) {
         runSegments.push({
           phase: "work",
-          distanceM: r.distanceM,
-          durationSec: r.durationSec,
-          paceSecPerKm: r.paceSecPerKm,
+          distanceM: r.run.distanceM,
+          durationSec: r.run.durationSec,
+          paceSecPerKm: r.run.paceSecPerKm,
+          notes: null,
+        });
+      }
+      if (!r.recover.empty && Object.keys(r.recover.errors).length === 0) {
+        runSegments.push({
+          phase: "recovery",
+          distanceM: r.recover.distanceM,
+          durationSec: r.recover.durationSec,
+          paceSecPerKm: r.recover.paceSecPerKm,
           notes: null,
         });
       }
@@ -404,6 +466,9 @@ export function cardioFormToPayload(f: CardioForm, unit: DistanceUnit): CardioRe
         paceSecPerKm: summary.cooldown.paceSecPerKm,
         notes: null,
       });
+    }
+    if (runSegments.length > LIMITS.runSegments) {
+      errors.repeats = `At most ${LIMITS.runSegments} segments`;
     }
 
     // Total duration: manual override if typed, else sum of segment durations.
