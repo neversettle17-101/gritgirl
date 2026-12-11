@@ -38,7 +38,7 @@ async function ProgressBody({ params }: { params: PageProps<"/progress/[exercise
       <>
         <Header name={name} />
         <p role="status" className="mt-4 bg-paper p-3 text-xs leading-relaxed text-ink">
-          Nothing logged for this one yet. Your first workout will be your starting point. Log it again to see growth.
+          No workouts yet. Log this exercise twice to see progress.
         </p>
         <Link
           href="/log/strength"
@@ -55,7 +55,6 @@ async function ProgressBody({ params }: { params: PageProps<"/progress/[exercise
   return (
     <>
       <Header name={history.name} />
-      <p className="mt-2 text-xs text-[#E3E9FA]">Your starting point, your latest performance, your growth.</p>
       <ExerciseGrowthDetail history={history} unit={unit} today={prefs.today} periodDates={marks?.data?.map((m) => m.date) ?? []} />
     </>
   );

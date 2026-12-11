@@ -26,7 +26,6 @@ function Header({ from }: { from?: string }) {
       <h1 className="mt-2.5 font-display text-[40px] leading-[0.95] font-extrabold tracking-tight text-white">
         Your progress
       </h1>
-      <p className="mt-1.5 text-xs text-[#E3E9FA]">Exercise by exercise. See how far you’ve come since your first workout.</p>
     </>
   );
 }
@@ -46,7 +45,7 @@ async function ProgressList() {
   if (!data.length) {
     return (
       <div className="mt-3 bg-paper p-4 text-xs leading-relaxed text-ink">
-        <p>Your first workout is your starting point. Log an exercise to start its history; log it again to see growth.</p>
+        <p>Log an exercise twice to see progress.</p>
         <Link href="/log/strength" className="mt-3 inline-block font-extrabold underline underline-offset-2">LOG A STRENGTH WORKOUT</Link>
       </div>
     );
@@ -68,7 +67,7 @@ export default function ProgressPage({ searchParams }: PageProps<"/progress">) {
       <Suspense fallback={<Header />}>
         <FromHeader searchParams={searchParams} />
       </Suspense>
-      <h2 className="mt-6 text-xs font-extrabold tracking-[0.06em] text-white">YOUR EXERCISES · SINCE YOU STARTED</h2>
+      <h2 className="mt-5 text-xs font-extrabold tracking-[0.06em] text-white">EXERCISES</h2>
       <Suspense fallback={<div aria-busy="true" className="mt-4 h-60 animate-pulse bg-paper/40" />}>
         <ProgressList />
       </Suspense>
