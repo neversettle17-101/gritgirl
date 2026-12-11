@@ -1,9 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 
 /**
  * Mobile E2E tests for run templates: Long Run and Tempo Run
  * (warm-up, repeats with pace derivation, cool-down, receipt, edit, day ledger).
  */
+
+const visible = (l: Locator) => l.filter({ visible: true });
 
 test("log a long run and see it labelled on receipt and home", async ({ page }) => {
   const createdIds: string[] = [];
@@ -24,7 +26,7 @@ test("log a long run and see it labelled on receipt and home", async ({ page }) 
     const id = new URL(page.url()).pathname.split("/").pop()!;
     createdIds.push(id);
 
-    const mine = page.locator("[aria-current=true]");
+    const mine = visible(page.locator("[aria-current=true]"));
     await expect(mine).toContainText("LONG RUN");
     await expect(mine).toContainText("1 H 27 MIN");
     await expect(mine).toContainText("14.50 KM · 6:00 /KM · FELT SOLID · NEW");
@@ -69,7 +71,7 @@ test("log a tempo run with warm-up, repeats by pace, cool-down, edit it, and vie
     const id = new URL(page.url()).pathname.split("/").pop()!;
     createdIds.push(id);
 
-    const mine = page.locator("[aria-current=true]");
+    const mine = visible(page.locator("[aria-current=true]"));
     await expect(mine).toContainText("TEMPO RUN");
     await expect(mine).toContainText("40 MIN");
     await expect(mine).toContainText("7.00 KM · 5:43 /KM · FELT SPICY · NEW");
@@ -85,16 +87,17 @@ test("log a tempo run with warm-up, repeats by pace, cool-down, edit it, and vie
     // Edit: add a 3rd repeat and reprint.
     await page.getByRole("link", { name: /EDIT IT/ }).click();
     await expect(page.getByRole("heading", { name: /Fixing the/ })).toBeVisible();
-    await expect(page.getByLabel("REPEAT 1 distance in km")).toHaveValue("2");
+    await expect(visible(page.getByLabel("REPEAT 1 distance in km"))).toHaveValue("2");
     await page.getByRole("button", { name: "+ ADD REPEAT" }).click();
     await page.getByRole("button", { name: /REPRINT RECEIPT/ }).click();
     await expect(page.getByRole("heading", { name: /Printed/ })).toBeVisible();
-    await expect(page.locator("[aria-current=true]")).toContainText("50 MIN");
-    await expect(page.locator("[aria-current=true]")).toContainText("REPEAT 3");
+    const reprinted = visible(page.locator("[aria-current=true]"));
+    await expect(reprinted).toContainText("50 MIN");
+    await expect(reprinted).toContainText("REPEAT 3");
 
     // Day ledger shows the tempo run and its itemized segments.
     await page.getByRole("link", { name: /SEE TODAY'S LEDGER/ }).click();
-    await expect(page.getByText("TEMPO RUN").first()).toBeVisible();
+    await expect(visible(page.getByText("TEMPO RUN")).first()).toBeVisible();
     await expect(page.getByRole("list", { name: "Run segments" }).first()).toContainText("REPEAT 3");
   } finally {
     for (const id of createdIds) await page.request.delete(`/api/activities/${id}`);
