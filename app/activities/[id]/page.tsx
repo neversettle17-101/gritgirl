@@ -6,7 +6,7 @@ import { BackButton } from "@/components/ui";
 import { VoidButton } from "@/components/void-button";
 import { getActivity, listActivities } from "@/lib/activities/repo";
 import { requirePageSession } from "@/lib/activities/page-data";
-import { TYPE_LABEL } from "@/lib/domain/activity-types";
+import { activityLabel } from "@/lib/domain/activity-types";
 import { uuidParam } from "@/lib/validation/activities";
 
 const bigButton =
@@ -44,7 +44,7 @@ async function ReceiptScreen({
             <span>RECEIPT</span>
           </div>
           <h1 className="mt-2.5 font-display text-[40px] leading-[0.95] font-extrabold tracking-tight text-white">
-            Your {TYPE_LABEL[activity.type].toLowerCase()},
+            Your {activityLabel(activity).toLowerCase()},
             <br />
             itemised
           </h1>
@@ -88,7 +88,7 @@ async function ReceiptScreen({
             <Link href={`/activities/${activity.id}/edit`} className={bigButton}>
               EDIT ORDER
             </Link>
-            <VoidButton id={activity.id} label={TYPE_LABEL[activity.type]} className={outlineButton} />
+            <VoidButton id={activity.id} label={activityLabel(activity)} className={outlineButton} />
           </>
         )}
         {printed ? (

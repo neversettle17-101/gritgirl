@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { activities, activityExercises, exercises, exerciseSets } from "@/lib/db/schema";
+import { activities, activityExercises, activityRunSegments, exercises, exerciseSets } from "@/lib/db/schema";
 import { asUser, connect, createUser, deleteUsers, expectPgError, RLS_VIOLATION } from "./helpers";
 
 // save_activity / search_exercises / exercise_last_sets
@@ -120,6 +120,90 @@ describe("save_activity: create", () => {
       feel: "spicy",
       notes: "hills",
     });
+  });
+
+  it("creates a tempo run with ordered warm-up, repeats, and cool-down segments", async () => {
+    const id = randomUUID();
+    await asUser(db, alice, (tx) =>
+      save(tx, {
+        id,
+        type: "running",
+        runKind: "tempo",
+        date: "2026-11-24",
+        startTime: "06:45",
+        durationSec: 2400,
+        distanceM: 7000,
+        runSegments: [
+          { phase: "warmup", distanceM: 1500, durationSec: 600 },
+          { phase: "work", distanceM: 2000, durationSec: 600 },
+          { phase: "work", distanceM: 2000, durationSec: 600 },
+          { phase: "cooldown", distanceM: 1500, durationSec: 600 },
+        ],
+      }),
+    );
+    const [row] = await db.select().from(activities).where(eq(activities.id, id));
+    expect(row).toMatchObject({ type: "running", runKind: "tempo", durationSec: 2400, distanceM: 7000 });
+    const segs = await db
+      .select()
+      .from(activityRunSegments)
+      .where(eq(activityRunSegments.activityId, id))
+      .orderBy(activityRunSegments.position);
+    expect(segs.map((s) => [s.position, s.phase, s.distanceM, s.durationSec])).toEqual([
+      [1, "warmup", 1500, 600],
+      [2, "work", 2000, 600],
+      [3, "work", 2000, 600],
+      [4, "cooldown", 1500, 600],
+    ]);
+  });
+
+  it("replaces tempo segments atomically and allows changing a tempo run to a walk", async () => {
+    const id = randomUUID();
+    await asUser(db, alice, (tx) =>
+      save(tx, {
+        id,
+        type: "running",
+        runKind: "tempo",
+        date: "2026-11-24",
+        durationSec: 1800,
+        distanceM: 5000,
+        runSegments: [{ phase: "work", distanceM: 2000, durationSec: 600 }],
+      }),
+    );
+    await asUser(db, alice, (tx) =>
+      save(
+        tx,
+        {
+          id,
+          type: "running",
+          runKind: "tempo",
+          date: "2026-11-24",
+          durationSec: 2400,
+          distanceM: 6000,
+          runSegments: [
+            { phase: "work", distanceM: 2000, durationSec: 600 },
+            { phase: "work", paceSecPerKm: 295 },
+          ],
+        },
+        true,
+      ),
+    );
+    const updated = await db
+      .select()
+      .from(activityRunSegments)
+      .where(eq(activityRunSegments.activityId, id))
+      .orderBy(activityRunSegments.position);
+    expect(updated.map((s) => [s.position, s.phase, s.paceSecPerKm])).toEqual([
+      [1, "work", null],
+      [2, "work", 295],
+    ]);
+
+    // Changing to walking clears run segments first so the type-change guard passes.
+    await asUser(db, alice, (tx) =>
+      save(tx, { id, type: "walking", date: "2026-11-24", durationSec: 1800, runKind: null }, true),
+    );
+    const [walk] = await db.select().from(activities).where(eq(activities.id, id));
+    expect(walk).toMatchObject({ type: "walking", runKind: null });
+    expect(await db.select().from(activityRunSegments).where(eq(activityRunSegments.activityId, id))).toEqual([]);
   });
 
   it("creates a strength workout with exercises and sets in order", async () => {

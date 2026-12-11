@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CARDIO_TYPES, LIMITS } from "@/lib/validation/activities";
+import { CARDIO_TYPES, LIMITS, RUN_KINDS } from "@/lib/validation/activities";
 
 /**
  * Template ("Regular") documents for POST /api/templates and
@@ -68,14 +68,29 @@ const base = {
   notes,
 };
 
-export const cardioTemplateSchema = z
+const cardioTemplateObject = z
   .object({
     ...base,
     type: z.enum(CARDIO_TYPES),
     targetDistanceM: optionalInt(LIMITS.distanceM.min, LIMITS.distanceM.max, "Distance"),
     targetDurationSec: optionalInt(LIMITS.durationSec.min, LIMITS.durationSec.max, "Duration"),
+    runKind: z
+      .enum(RUN_KINDS)
+      .nullish()
+      .transform((v) => v ?? null),
   })
   .strict();
+
+export const cardioTemplateSchema = cardioTemplateObject
+  .superRefine((t, ctx) => {
+    if (t.type === "walking" && t.runKind !== null) {
+      ctx.addIssue({ code: "custom", message: "Run type is only for runs", path: ["runKind"] });
+    }
+  })
+  .transform((t) => ({
+    ...t,
+    runKind: t.type === "running" ? (t.runKind ?? "regular") : null,
+  }));
 
 export const strengthTemplateSchema = z
   .object({
@@ -88,7 +103,21 @@ export const strengthTemplateSchema = z
   })
   .strict();
 
-export const templateInputSchema = z.discriminatedUnion("type", [cardioTemplateSchema, strengthTemplateSchema]);
+export const templateInputSchema = z
+  .discriminatedUnion("type", [cardioTemplateObject, strengthTemplateSchema])
+  .superRefine((t, ctx) => {
+    if (t.type === "walking" && t.runKind !== null) {
+      ctx.addIssue({ code: "custom", message: "Run type is only for runs", path: ["runKind"] });
+    }
+  })
+  .transform((t) =>
+    t.type === "strength"
+      ? t
+      : {
+          ...t,
+          runKind: t.type === "running" ? (t.runKind ?? "regular") : null,
+        },
+  );
 
 export type TemplateInput = z.infer<typeof templateInputSchema>;
 export type CardioTemplateInput = z.infer<typeof cardioTemplateSchema>;

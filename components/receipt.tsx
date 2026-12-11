@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { FEEL_LABEL } from "@/components/ui";
-import { effectiveDurationSec, TYPE_LABEL, type ActivityDetail } from "@/lib/domain/activity-types";
+import { activityLabel, effectiveDurationSec, type ActivityDetail } from "@/lib/domain/activity-types";
 import { formatReceiptDate } from "@/lib/domain/dates";
+import { formatSegmentMetrics, labelRunSegments } from "@/lib/domain/run-segments";
 import { summarizeSets } from "@/lib/domain/strength-draft";
 import { formatDistance, formatMinutes, formatPace, fromKg, type Units } from "@/lib/domain/units";
 
@@ -44,7 +45,7 @@ export function Receipt({ activity, day, units, fresh }: Props) {
             <span className="flex justify-between gap-2">
               <span>
                 {a.startTime ? `${a.startTime} ` : ""}
-                {TYPE_LABEL[a.type]}
+                {activityLabel(a)}
               </span>
               <span>{formatMinutes(effectiveDurationSec(a))}</span>
             </span>
@@ -93,6 +94,16 @@ export function Receipt({ activity, day, units, fresh }: Props) {
                       </li>
                     );
                   })}
+                </ul>
+              ) : null}
+              {a.type === "running" && a.runSegments.length > 0 ? (
+                <ul className="mt-1 pl-4" aria-label="Run segments">
+                  {labelRunSegments(a.runSegments, a.runKind).map(({ segment, label }) => (
+                    <li key={segment.id} className="flex justify-between gap-2 text-[11px]">
+                      <span className="font-extrabold">{label}</span>
+                      <span className="shrink-0 text-right">{formatSegmentMetrics(segment, units.distance)}</span>
+                    </li>
+                  ))}
                 </ul>
               ) : null}
               {a.type === "running" ? <Link href="/progress/running" className="mt-1 inline-block pl-4 text-[11px] underline decoration-dotted underline-offset-2 hover:text-blue">VIEW RUNNING PROGRESS</Link> : null}

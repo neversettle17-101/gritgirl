@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { TornEdge } from "@/components/ledger/ledger-shell";
 import { FEEL_LABEL } from "@/components/ui";
-import { effectiveDurationSec, TYPE_LABEL, type ActivityDetail } from "@/lib/domain/activity-types";
+import { activityLabel, effectiveDurationSec, type ActivityDetail } from "@/lib/domain/activity-types";
+import { formatSegmentMetrics, labelRunSegments } from "@/lib/domain/run-segments";
 import { formatClock, formatDistance, formatMinutes, formatPace, formatWeight, type Units } from "@/lib/domain/units";
 
 /**
@@ -21,7 +22,7 @@ function ItemHead({ a }: { a: ActivityDetail }) {
   return (
     <span className="flex justify-between gap-2 font-extrabold">
       <span>
-        {a.startTime ?? "--:--"} {TYPE_LABEL[a.type]}
+        {a.startTime ?? "--:--"} {activityLabel(a)}
       </span>
       <span>{formatMinutes(effectiveDurationSec(a))}</span>
     </span>
@@ -45,10 +46,20 @@ function CardioItem({ a, units }: { a: ActivityDetail; units: Units }) {
       <ItemHead a={a} />
       <div className="flex items-start justify-between gap-2 pl-12">
         <span className="text-[12px] text-muted">{meta.join(" · ") || "NO DETAILS"}</span>
-        <Link href={`/activities/${a.id}/edit`} className={editLink} aria-label={`Edit ${TYPE_LABEL[a.type].toLowerCase()}`}>
+        <Link href={`/activities/${a.id}/edit`} className={editLink} aria-label={`Edit ${activityLabel(a).toLowerCase()}`}>
           EDIT
         </Link>
       </div>
+      {a.type === "running" && a.runSegments.length > 0 ? (
+        <ul className="mt-1 pl-12 text-[11px]" aria-label="Run segments">
+          {labelRunSegments(a.runSegments, a.runKind).map(({ segment, label }) => (
+            <li key={segment.id} className="flex justify-between gap-2">
+              <span className="font-extrabold">{label}</span>
+              <span className="shrink-0 text-right text-muted">{formatSegmentMetrics(segment, units.distance)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <Notes notes={a.notes} />
     </>
   );

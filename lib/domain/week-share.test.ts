@@ -25,9 +25,11 @@ function act(o: Partial<ActivityDetail> & Pick<ActivityDetail, "date">): Activit
     feel: null,
     distanceM: 5000,
     avgHeartRate: null,
+    runKind: (o.type ?? "running") === "running" ? "regular" : null,
     templateId: null,
     createdAt: `2026-11-01T00:00:${String(n).padStart(2, "0")}Z`,
     updatedAt: "2026-11-01T00:00:00Z",
+    runSegments: [],
     exercises: [],
     ...o,
   };

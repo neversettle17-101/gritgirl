@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   activities,
   activityExercises,
+  activityRunSegments,
   exercises,
   exerciseSets,
   periodDays,
@@ -102,6 +103,44 @@ describe("activities", () => {
     await expectPgError(
       activity({ type: "running", durationSec: 60, feel: "meh" as Activity["feel"] }),
       { code: "22P02" }, // invalid_text_representation for the enum
+    );
+  });
+
+  it("validates run_kind and activity_run_segments integrity", async () => {
+    const [tempo] = await activity({ type: "running", runKind: "tempo", durationSec: 1800, distanceM: 5000 });
+    expect(tempo?.runKind).toBe("tempo");
+
+    await expectPgError(activity({ type: "running", runKind: "sprint" as Activity["runKind"], durationSec: 600 }), {
+      code: CHECK,
+      constraint: "activities_run_kind_known",
+    });
+    await expectPgError(activity({ type: "walking", runKind: "long", durationSec: 600 }), {
+      code: CHECK,
+      constraint: "activities_run_kind_only_for_running",
+    });
+
+    await db.insert(activityRunSegments).values({
+      activityId: tempo!.id,
+      position: 1,
+      phase: "work",
+      distanceM: 2000,
+      durationSec: 600,
+    });
+
+    await expectPgError(
+      db.insert(activityRunSegments).values({ activityId: tempo!.id, position: 2, phase: "work" }),
+      { code: CHECK, constraint: "activity_run_segments_has_metric" },
+    );
+
+    const [walk] = await activity({ type: "walking", durationSec: 600 });
+    await expectPgError(
+      db.insert(activityRunSegments).values({ activityId: walk!.id, position: 1, phase: "work", durationSec: 300 }),
+      { code: CHECK, message: /running activity/ },
+    );
+
+    await expectPgError(
+      db.update(activities).set({ type: "walking", runKind: null }).where(eq(activities.id, tempo!.id)),
+      { code: CHECK, message: /cannot change type/ },
     );
   });
 

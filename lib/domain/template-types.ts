@@ -2,7 +2,7 @@
  * Template ("Regular") shapes returned by the API (GET /api/templates[/:id]).
  * camelCase, SI units. Usage is derived from activities.template_id.
  */
-import type { ActivityType, ExerciseSummary } from "@/lib/domain/activity-types";
+import type { ActivityType, ExerciseSummary, RunKind } from "@/lib/domain/activity-types";
 
 export interface TemplateExerciseDetail {
   id: string;
@@ -23,6 +23,8 @@ export interface TemplateDetail {
   /** running / walking only */
   targetDistanceM: number | null;
   targetDurationSec: number | null;
+  /** running only */
+  runKind: RunKind | null;
   archived: boolean;
   createdAt: string;
   updatedAt: string;
