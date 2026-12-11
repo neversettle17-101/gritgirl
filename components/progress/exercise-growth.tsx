@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BloodDrop } from "@/components/cycle/marks";
 import { MetricSwitcher, type MetricPanel } from "./metric-switcher";
-import { buildExerciseGrowth, growthDate, growthText, performanceBasis, performanceText, sessionMeasures, sessionsInRange, setChartPoint, type ExerciseGrowth, type HistoryRange } from "@/lib/domain/exercise-growth";
+import { buildExerciseGrowth, growthDate, growthText, performanceText, sessionMeasures, sessionsInRange, setChartPoint, type ExerciseGrowth, type HistoryRange } from "@/lib/domain/exercise-growth";
 import { formatPeriodDates } from "@/lib/domain/progress-periods";
 import type { ExerciseHistory } from "@/lib/domain/progress";
 import { formatSetTime, fromKg, type WeightUnit } from "@/lib/domain/units";
@@ -79,22 +79,22 @@ export function ExerciseGrowthDetail({ history, unit, today, periodDates = [] }:
   const initial = growth.current?.kind === "timed" ? "time" : panels.some((p) => p.key === "sets") ? "sets" : growth.current?.kind === "weighted" ? "weight" : "reps";
   return (
     <>
-      <section aria-label="Growth since your first workout" className="mt-5 bg-paper p-4 text-ink shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
-        <GrowthComparison growth={growth} unit={unit} />
-        <p className="mt-3 text-[10px] leading-relaxed text-muted">{performanceBasis(history.tracking)}. Changes in weight and reps are shown separately.</p>
-      </section>
-      <h2 className="mt-6 text-xs font-extrabold tracking-wider text-white">PERFORMANCE HISTORY</h2>
+      <h2 className="mt-5 text-xs font-extrabold tracking-wider text-white">PERFORMANCE HISTORY</h2>
       <div role="group" aria-label="History range" className="mt-3 flex gap-1">
         {ranges.map((r) => <button key={r.key} type="button" aria-pressed={range === r.key} onClick={() => setRange(r.key)} className={`min-h-10 flex-1 px-2 text-[11px] font-extrabold ${range === r.key ? "bg-paper text-ink" : "bg-ink/30 text-white hover:bg-ink"}`}>{r.label}</button>)}
       </div>
-      <p className="mt-2 text-[10px] leading-relaxed text-white/85">One point per workout. Growth above always compares your first and latest workout.</p>
-      {panels.some((p) => p.key === "sets") ? <p className="mt-1 text-[10px] leading-relaxed text-white/85">Performance pairs weight and reps from the same set. More reps at the same weight move the line up.</p> : null}
       {panels.length ? <MetricSwitcher panels={panels} initial={initial} showChanges={false} footer={hits.length ? (
-        <div data-testid="period-notes" className="mt-2 border-t border-dashed border-rule pt-2 text-[10px] leading-relaxed text-blood-ink">
-          <p className="font-extrabold text-blood">BLOOD BANK DOWN · {formatPeriodDates(hits)}</p>
-          <p className="mt-1">Circled workouts fell on a logged period day. Your recorded performance stays visible for context.</p>
+        <div data-testid="period-notes" className="mt-2 border-t-2 border-dashed border-ink pt-2">
+          <p className="text-[10px] font-extrabold tracking-[0.04em] text-blood">BLOOD BANK DOWN · {formatPeriodDates(hits)}</p>
+          <p className="mt-1.5 flex items-start gap-2 text-[11px] leading-[1.45] text-blood-ink">
+            <BloodDrop width={14} className="mt-px" />
+            <span>DIPS INSIDE A RED CIRCLE DON&apos;T COUNT AGAINST YOU. BLOOD BANK WAS CLOSED FOR REPAIRS.</span>
+          </p>
         </div>
       ) : undefined} /> : <p role="status" className="mt-3 bg-paper p-4 text-xs">{sessions.length ? "Add reps, weight, or hold time to see your chart." : "No workouts in this range. Choose Since started to see your full history."}</p>}
+      <section aria-label="Growth since your first workout" className="mt-5 bg-paper p-4 text-ink shadow-[0_12px_30px_rgba(0,0,0,0.18)]">
+        <GrowthComparison growth={growth} unit={unit} />
+      </section>
       <section aria-label="Workout history" className="mt-5 bg-paper p-4 text-ink">
         <h2 className="border-b-2 border-dashed border-ink pb-2 text-xs font-extrabold tracking-wider">WORKOUT HISTORY</h2>
         <p className="mt-2 text-[10px] text-muted">Latest first · every recorded set</p>
