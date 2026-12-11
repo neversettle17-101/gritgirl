@@ -2,11 +2,11 @@
  * Template rows (snake_case, as PostgREST returns them) → API shape.
  * Pure, so it is unit-tested without a database.
  */
-import type { ActivityType, Tracking } from "@/lib/domain/activity-types";
+import type { ActivityType, RunKind, Tracking } from "@/lib/domain/activity-types";
 import type { TemplateDetail } from "@/lib/domain/template-types";
 
 export const TEMPLATE_SELECT = `
-  id, type, name, notes, target_distance_m, target_duration_sec, archived, created_at, updated_at,
+  id, type, name, notes, target_distance_m, target_duration_sec, run_kind, archived, created_at, updated_at,
   template_exercises (
     id, position, target_sets, target_reps, target_duration_sec, target_weight_kg,
     exercise:exercises ( id, name, tracking, owner_user_id )
@@ -20,6 +20,7 @@ export interface TemplateRow {
   notes: string | null;
   target_distance_m: number | null;
   target_duration_sec: number | null;
+  run_kind?: RunKind | null;
   archived: boolean;
   created_at: string;
   updated_at: string;
@@ -48,6 +49,7 @@ export function mapTemplate(r: TemplateRow, usage?: UsageRow | null): TemplateDe
     notes: r.notes,
     targetDistanceM: r.target_distance_m,
     targetDurationSec: r.target_duration_sec,
+    runKind: r.type === "running" ? (r.run_kind ?? "regular") : null,
     archived: r.archived,
     createdAt: r.created_at,
     updatedAt: r.updated_at,

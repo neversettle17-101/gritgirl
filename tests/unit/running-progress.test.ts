@@ -27,7 +27,7 @@ describe("running history data access", () => {
     expect(query.order.mock.calls).toContainEqual(["id", { ascending: true }]);
     expect(query.range.mock.calls).toEqual([[0, 499], [500, 999]]);
     expect(result.data).toHaveLength(501);
-    expect(result.data?.[0]).toEqual({ id: "run", date: "2026-11-23", durationSec: 1800, distanceM: 5000 });
+    expect(result.data?.[0]).toEqual({ id: "run", date: "2026-11-23", durationSec: 1800, distanceM: 5000, runKind: "regular" });
     expect(result.data?.[500]?.distanceM).toBeNull();
   });
   it("returns an error, not a partial history, when a later page fails", async () => {
@@ -72,5 +72,15 @@ describe("running progress UI", () => {
     expect(html).toContain("WITHOUT DISTANCE");
     expect(html).toContain("RUNNING TIME (MIN)");
     expect(html).not.toContain("0.00 KM");
+  });
+  it("shows run template mix when long or tempo runs are present", () => {
+    const mixed = buildRunningProgress([
+      { id: "a", date: "2026-11-23", durationSec: 1800, distanceM: 5000, runKind: "regular" },
+      { id: "b", date: "2026-11-24", durationSec: 2400, distanceM: 7000, runKind: "tempo" },
+      { id: "c", date: "2026-11-25", durationSec: 5400, distanceM: 15000, runKind: "long" },
+    ], 1);
+    const html = render({ ...props, weeks: mixed });
+    expect(html).toContain("RUN TYPES");
+    expect(html).toContain("1 RUN · 1 LONG · 1 TEMPO");
   });
 });

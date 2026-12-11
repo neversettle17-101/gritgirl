@@ -61,6 +61,30 @@ describe("running / walking", () => {
     expect(errorsOf(run({ userId: randomUUID() }))).not.toEqual({});
   });
 
+  it("validates runKind and runSegments and rejects them on walks", () => {
+    expect(schema.parse(run({ runKind: "long" }))).toMatchObject({ runKind: "long", runSegments: [] });
+    expect(
+      schema.parse(
+        run({
+          runKind: "tempo",
+          runSegments: [
+            { phase: "warmup", durationSec: 600 },
+            { phase: "work", distanceM: 2000, durationSec: 600 },
+            { phase: "work", paceSecPerKm: 290 },
+            { phase: "cooldown", durationSec: 300 },
+          ],
+        }),
+      ),
+    ).toMatchObject({ runKind: "tempo" });
+
+    expect(errorsOf(run({ runKind: "sprint" }))).toHaveProperty("runKind");
+    expect(errorsOf(run({ runSegments: [{ phase: "work" }] }))).toHaveProperty("runSegments.0.durationSec");
+    expect(errorsOf(run({ type: "walking", runKind: "long" }))).toHaveProperty("runKind");
+    expect(errorsOf(run({ type: "walking", runSegments: [{ phase: "work", durationSec: 300 }] }))).toHaveProperty(
+      "runSegments",
+    );
+  });
+
   it("validates feel and start time", () => {
     expect(errorsOf(run({ feel: "meh" }))).toHaveProperty("feel");
     expect(schema.parse(run({ feel: "spicy", startTime: "07:15:30" }))).toMatchObject({

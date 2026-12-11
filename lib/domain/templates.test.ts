@@ -47,6 +47,7 @@ function template(over: Partial<TemplateDetail> = {}): TemplateDetail {
     notes: null,
     targetDistanceM: null,
     targetDurationSec: null,
+    runKind: over.type === "running" ? "regular" : null,
     archived: false,
     createdAt: "2026-11-01T00:00:00Z",
     updatedAt: "2026-11-01T00:00:00Z",
@@ -180,6 +181,7 @@ describe("slip → template", () => {
       type: "running",
       targetDistanceM: 5200,
       targetDurationSec: 1864,
+      runKind: "regular",
     });
     expect(templateInputSchema.safeParse(doc).success).toBe(true);
   });

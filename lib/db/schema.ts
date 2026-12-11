@@ -38,6 +38,12 @@ export type ExerciseTrack = (typeof exerciseTrack.enumValues)[number];
 export type FlowLevel = (typeof flowLevel.enumValues)[number];
 export type FeelLevel = (typeof feelLevel.enumValues)[number];
 
+export const RUN_KINDS = ["regular", "long", "tempo"] as const;
+export type RunKind = (typeof RUN_KINDS)[number];
+
+export const RUN_SEGMENT_PHASES = ["warmup", "work", "recovery", "cooldown"] as const;
+export type RunSegmentPhase = (typeof RUN_SEGMENT_PHASES)[number];
+
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -86,6 +92,8 @@ export const workoutTemplates = pgTable(
     targetDistanceM: integer("target_distance_m"),
     /** Run/walk templates only. */
     targetDurationSec: integer("target_duration_sec"),
+    /** Run templates only: regular | long | tempo. */
+    runKind: text("run_kind").$type<RunKind>(),
     archived: boolean("archived").notNull().default(false),
     ...timestamps,
   },
@@ -130,12 +138,33 @@ export const activities = pgTable(
     feel: feelLevel("feel"),
     distanceM: integer("distance_m"),
     avgHeartRate: smallint("avg_heart_rate"),
+    /** Running only: regular | long | tempo (null on legacy rows = regular). */
+    runKind: text("run_kind").$type<RunKind>(),
     templateId: uuid("template_id").references(() => workoutTemplates.id, {
       onDelete: "set null",
     }),
     ...timestamps,
   },
   (t) => [index("activities_user_date_idx").on(t.userId, t.date)],
+);
+
+export const activityRunSegments = pgTable(
+  "activity_run_segments",
+  {
+    id: id(),
+    activityId: uuid("activity_id")
+      .notNull()
+      .references(() => activities.id, { onDelete: "cascade" }),
+    position: smallint("position").notNull(),
+    phase: text("phase").$type<RunSegmentPhase>().notNull(),
+    distanceM: integer("distance_m"),
+    durationSec: integer("duration_sec"),
+    /** SI seconds per km; stored only when logged by pace without both distance and duration. */
+    paceSecPerKm: integer("pace_sec_per_km"),
+    notes: text("notes"),
+    ...timestamps,
+  },
+  (t) => [unique("activity_run_segments_position_unique").on(t.activityId, t.position)],
 );
 
 export const activityExercises = pgTable(
@@ -244,6 +273,7 @@ export const tables = {
   workoutTemplates,
   templateExercises,
   activities,
+  activityRunSegments,
   activityExercises,
   exerciseSets,
   periodDays,
@@ -256,6 +286,7 @@ export type NewExercise = typeof exercises.$inferInsert;
 export type WorkoutTemplate = typeof workoutTemplates.$inferSelect;
 export type TemplateExercise = typeof templateExercises.$inferSelect;
 export type Activity = typeof activities.$inferSelect;
+export type ActivityRunSegment = typeof activityRunSegments.$inferSelect;
 export type ActivityExercise = typeof activityExercises.$inferSelect;
 export type ExerciseSet = typeof exerciseSets.$inferSelect;
 export type PeriodDay = typeof periodDays.$inferSelect;

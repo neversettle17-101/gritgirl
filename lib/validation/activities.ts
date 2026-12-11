@@ -12,17 +12,24 @@ export type Feel = (typeof FEEL_LEVELS)[number];
 
 export const CARDIO_TYPES = ["running", "walking"] as const;
 export const ACTIVITY_TYPES = ["running", "walking", "strength"] as const;
+export const RUN_KINDS = ["regular", "long", "tempo"] as const;
+export type RunKind = (typeof RUN_KINDS)[number];
+export const RUN_SEGMENT_PHASES = ["warmup", "work", "recovery", "cooldown"] as const;
+export type RunSegmentPhase = (typeof RUN_SEGMENT_PHASES)[number];
 
 export const LIMITS = {
   durationSec: { min: 1, max: 86_400 },
   distanceM: { min: 1, max: 200_000 },
   avgHeartRate: { min: 30, max: 230 },
+  paceSecPerKm: { min: 60, max: 3600 },
   notes: 2000,
+  segmentNotes: 200,
   reps: { min: 1, max: 500 },
   setDurationSec: { min: 1, max: 3600 },
   weightKg: { min: 0, max: 1000 },
   exercises: 50,
   setsPerExercise: 50,
+  runSegments: 50,
   /** The date cannot be more than 1 day in the future. */
   futureDays: 1,
 } as const;
@@ -101,7 +108,37 @@ const base = {
   templateId: z.uuid().nullish().transform((v) => v ?? null),
 };
 
-export const cardioActivitySchema = z
+const optionalSegmentNotes = z
+  .string()
+  .max(LIMITS.segmentNotes, `Keep it under ${LIMITS.segmentNotes} characters`)
+  .nullish()
+  .transform((v) => (v && v.trim() ? v.trim() : null));
+
+export const runSegmentSchema = z
+  .object({
+    /** Ignored: array order is the position. */
+    position: z.number().int().positive().optional(),
+    phase: z.enum(RUN_SEGMENT_PHASES),
+    distanceM: int(LIMITS.distanceM.min, LIMITS.distanceM.max, "Distance")
+      .nullish()
+      .transform((v) => v ?? null),
+    durationSec: int(LIMITS.durationSec.min, LIMITS.durationSec.max, "Duration")
+      .nullish()
+      .transform((v) => v ?? null),
+    paceSecPerKm: int(LIMITS.paceSecPerKm.min, LIMITS.paceSecPerKm.max, "Pace")
+      .nullish()
+      .transform((v) => v ?? null),
+    notes: optionalSegmentNotes,
+  })
+  .strict()
+  .refine((s) => s.distanceM !== null || s.durationSec !== null || s.paceSecPerKm !== null, {
+    message: "Add distance, duration, or pace",
+    path: ["durationSec"],
+  });
+
+export type RunSegmentInput = z.infer<typeof runSegmentSchema>;
+
+const cardioActivityObject = z
   .object({
     ...base,
     type: z.enum(CARDIO_TYPES),
@@ -112,8 +149,39 @@ export const cardioActivitySchema = z
     avgHeartRate: int(LIMITS.avgHeartRate.min, LIMITS.avgHeartRate.max, "Heart rate")
       .nullish()
       .transform((v) => v ?? null),
+    runKind: z
+      .enum(RUN_KINDS)
+      .nullish()
+      .transform((v) => v ?? null),
+    runSegments: z
+      .array(runSegmentSchema)
+      .max(LIMITS.runSegments, `At most ${LIMITS.runSegments} segments`)
+      .optional()
+      .default([]),
   })
   .strict();
+
+function checkCardioRunFields(
+  a: { type: string; runKind?: RunKind | null; runSegments?: unknown[] },
+  ctx: z.RefinementCtx,
+) {
+  if (a.type === "walking") {
+    if (a.runKind !== null && a.runKind !== undefined) {
+      ctx.addIssue({ code: "custom", message: "Run type is only for runs", path: ["runKind"] });
+    }
+    if (a.runSegments && a.runSegments.length > 0) {
+      ctx.addIssue({ code: "custom", message: "Run segments are only for runs", path: ["runSegments"] });
+    }
+  }
+}
+
+export const cardioActivitySchema = cardioActivityObject
+  .superRefine(checkCardioRunFields)
+  .transform((a) => ({
+    ...a,
+    runKind: a.type === "running" ? (a.runKind ?? "regular") : null,
+    runSegments: a.type === "running" ? a.runSegments : [],
+  }));
 
 export const strengthActivitySchema = z
   .object({
@@ -137,11 +205,22 @@ export const strengthActivitySchema = z
 export function activityInputSchema(today: string) {
   const latest = addDays(today, LIMITS.futureDays);
   return z
-    .discriminatedUnion("type", [cardioActivitySchema, strengthActivitySchema])
-    .refine((a) => daysBetween(latest, a.date) <= 0, {
-      message: "That date is too far in the future",
-      path: ["date"],
-    });
+    .discriminatedUnion("type", [cardioActivityObject, strengthActivitySchema])
+    .superRefine((a, ctx) => {
+      if (a.type !== "strength") checkCardioRunFields(a, ctx);
+      if (daysBetween(latest, a.date) > 0) {
+        ctx.addIssue({ code: "custom", message: "That date is too far in the future", path: ["date"] });
+      }
+    })
+    .transform((a) =>
+      a.type === "strength"
+        ? a
+        : {
+            ...a,
+            runKind: a.type === "running" ? (a.runKind ?? "regular") : null,
+            runSegments: a.type === "running" ? a.runSegments : [],
+          },
+    );
 }
 
 export type ActivityInput = z.infer<ReturnType<typeof activityInputSchema>>;

@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { DbError } from "@/lib/api/http";
-import type { Tracking } from "@/lib/domain/activity-types";
+import type { RunKind, Tracking } from "@/lib/domain/activity-types";
 import type { ExerciseHistory, ProgressSession } from "@/lib/domain/progress";
 import type { ProgressRun } from "@/lib/domain/running-progress";
 
@@ -65,15 +65,21 @@ export async function listRunningHistory(supabase: SupabaseClient): Promise<Resu
   const pageSize = 500;
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase.from("activities")
-      .select("id, date, duration_sec, distance_m")
+      .select("id, date, duration_sec, distance_m, run_kind")
       .eq("type", "running")
       .order("date", { ascending: true })
       .order("id", { ascending: true })
       .range(offset, offset + pageSize - 1)
-      .returns<{ id: string; date: string; duration_sec: number | null; distance_m: number | string | null }[]>();
+      .returns<{ id: string; date: string; duration_sec: number | null; distance_m: number | string | null; run_kind?: RunKind | null }[]>();
     if (error) return { data: null, error };
     const rows = data ?? [];
-    runs.push(...rows.map((r) => ({ id: r.id, date: r.date, durationSec: num(r.duration_sec), distanceM: num(r.distance_m) })));
+    runs.push(...rows.map((r) => ({
+      id: r.id,
+      date: r.date,
+      durationSec: num(r.duration_sec),
+      distanceM: num(r.distance_m),
+      runKind: r.run_kind ?? "regular",
+    })));
     if (rows.length < pageSize) return { data: runs, error: null };
   }
 }

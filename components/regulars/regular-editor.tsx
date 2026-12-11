@@ -14,7 +14,7 @@ import {
   SlipHeader,
 } from "@/components/ui";
 import { ApiError, archiveTemplate, createTemplate, replaceTemplate } from "@/lib/client/api";
-import type { ActivityType, ExerciseSummary } from "@/lib/domain/activity-types";
+import type { ActivityType, ExerciseSummary, RunKind } from "@/lib/domain/activity-types";
 import type { TemplateDetail } from "@/lib/domain/template-types";
 import {
   newRegularExercise,
@@ -31,6 +31,12 @@ const TYPES: { type: ActivityType; label: string }[] = [
   { type: "running", label: "RUN" },
   { type: "walking", label: "WALK" },
   { type: "strength", label: "STRENGTH" },
+];
+
+const RUN_KINDS_UI: { kind: RunKind; label: string }[] = [
+  { kind: "regular", label: "RUN" },
+  { kind: "long", label: "LONG RUN" },
+  { kind: "tempo", label: "TEMPO" },
 ];
 
 const cell =
@@ -195,6 +201,26 @@ export function RegularEditor({ mode, units, template }: Props) {
 
         {cardio ? (
           <div className="grid grid-cols-2 gap-2.5">
+            {form.type === "running" ? (
+              <div className="col-span-2 flex flex-col gap-1">
+                <span className={labelClass}>RUN TEMPLATE</span>
+                <div role="group" aria-label="Run template" className="flex gap-1.5">
+                  {RUN_KINDS_UI.map((k) => (
+                    <button
+                      key={k.kind}
+                      type="button"
+                      aria-pressed={form.runKind === k.kind}
+                      onClick={() => set("runKind", k.kind)}
+                      className={`h-9 flex-1 border-2 border-ink text-[11px] font-extrabold ${
+                        form.runKind === k.kind ? "bg-ink text-white" : "bg-white"
+                      }`}
+                    >
+                      {k.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <div className="flex flex-col gap-1">
               <label htmlFor="target-distance" className={labelClass}>
                 DISTANCE ({units.distance.toUpperCase()})

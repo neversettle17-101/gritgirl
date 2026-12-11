@@ -229,7 +229,7 @@ describe("POST /api/templates", () => {
       {
         name: "save_template",
         args: {
-          doc: { id, type: "running", name: "The 5K", notes: null, targetDistanceM: 5000, targetDurationSec: 1800 },
+          doc: { id, type: "running", name: "The 5K", notes: null, targetDistanceM: 5000, targetDurationSec: 1800, runKind: "regular" },
           p_replace: false,
         },
       },

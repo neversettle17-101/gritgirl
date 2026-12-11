@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { TypeBadge } from "@/components/ui";
 import { useUndoDelete } from "@/components/undo-delete";
-import { effectiveDurationSec, TYPE_LABEL, type ActivityDetail } from "@/lib/domain/activity-types";
+import { activityLabel, effectiveDurationSec, type ActivityDetail } from "@/lib/domain/activity-types";
 import { formatReceiptDate } from "@/lib/domain/dates";
 import { formatDistance, formatMinutes, type Units } from "@/lib/domain/units";
 
@@ -38,7 +38,7 @@ export function RecentOrders({ activities, units, today }: { activities: Activit
               <TypeBadge type={a.type} />
               <span className="flex flex-col">
                 <span className="text-[13px] font-extrabold">
-                  {TYPE_LABEL[a.type]} {detail}
+                  {activityLabel(a)} {detail}
                 </span>
                 <span className="text-[11px] text-muted">
                   {a.date === today ? "TODAY" : formatReceiptDate(a.date)}

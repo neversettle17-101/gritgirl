@@ -4,15 +4,20 @@ import {
   formatDistance,
   formatMinutes,
   formatPace,
+  formatPaceFromSecPerKm,
+  formatPaceValue,
   formatSetTime,
   formatWeight,
   fromKg,
   fromMetres,
+  fromPaceSecPerKm,
   paceSecondsPer,
   parseDecimal,
   parseDuration,
+  parsePaceSeconds,
   toKg,
   toMetres,
+  toPaceSecPerKm,
 } from "./units";
 
 describe("distance", () => {
@@ -116,5 +121,26 @@ describe("formatting", () => {
     expect(parseDecimal("5.2.1")).toBeNull();
     expect(parseDecimal("-1")).toBeNull();
     expect(parseDecimal("")).toBeNull();
+  });
+});
+
+describe("pace parsing and SI conversion", () => {
+  it("parses typed paces with or without unit suffixes", () => {
+    expect(parsePaceSeconds("5:00")).toBe(300);
+    expect(parsePaceSeconds("4:45 /km")).toBe(285);
+    expect(parsePaceSeconds("8:05/mi")).toBe(485);
+    expect(parsePaceSeconds("5")).toBe(300);
+    expect(parsePaceSeconds("")).toBeNull();
+    expect(parsePaceSeconds("5:60")).toBeNull();
+    expect(parsePaceSeconds("0:00")).toBeNull();
+  });
+
+  it("converts pace between /km and /mi via SI sec/km", () => {
+    expect(toPaceSecPerKm(300, "km")).toBe(300);
+    expect(toPaceSecPerKm(483, "mi")).toBe(300);
+    expect(formatPaceValue(fromPaceSecPerKm(300, "mi"))).toBe("8:03");
+    expect(formatPaceFromSecPerKm(300, "km")).toBe("5:00 /km");
+    expect(formatPaceFromSecPerKm(300, "mi")).toBe("8:03 /mi");
+    expect(formatPaceFromSecPerKm(null, "km")).toBe("—");
   });
 });
