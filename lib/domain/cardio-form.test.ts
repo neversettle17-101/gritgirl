@@ -146,20 +146,28 @@ describe("tempo run template", () => {
     });
   });
 
-  it("rolls up warm-up, repeats, and cool-down into total distance and duration", () => {
+  it("rolls up warm-up, run+recover repeats, and cool-down into total distance and duration", () => {
     const f = {
       ...newCardioForm({ id: ID, type: "running", runKind: "tempo", date: "2026-11-24", startTime: "07:00" }),
       warmup: { key: "w", distance: "1.5", duration: "10:00", pace: "" },
       repeats: [
-        { key: "r1", distance: "2", duration: "", pace: "5:00" },
-        { key: "r2", distance: "2", duration: "", pace: "5:00" },
+        {
+          key: "r1",
+          run: { key: "r1-run", distance: "2", duration: "", pace: "5:00" },
+          recover: { key: "r1-recover", distance: "0.4", duration: "2:30", pace: "" },
+        },
+        {
+          key: "r2",
+          run: { key: "r2-run", distance: "2", duration: "", pace: "5:00" },
+          recover: { key: "r2-recover", distance: "", duration: "2:00", pace: "" },
+        },
       ],
       cooldown: { key: "c", distance: "1.5", duration: "10:00", pace: "" },
     };
 
     const summary = summarizeTempoForm(f, "km");
-    expect(summary.totalDistanceM).toBe(7000);
-    expect(summary.totalDurationSec).toBe(2400);
+    expect(summary.totalDistanceM).toBe(7400);
+    expect(summary.totalDurationSec).toBe(2670);
 
     const r = cardioFormToPayload(f, "km");
     expect(r.ok).toBe(true);
@@ -167,30 +175,54 @@ describe("tempo run template", () => {
     expect(r.payload).toMatchObject({
       type: "running",
       runKind: "tempo",
-      distanceM: 7000,
-      durationSec: 2400,
+      distanceM: 7400,
+      durationSec: 2670,
       runSegments: [
         { phase: "warmup", distanceM: 1500, durationSec: 600, paceSecPerKm: null, notes: null },
         { phase: "work", distanceM: 2000, durationSec: 600, paceSecPerKm: null, notes: null },
+        { phase: "recovery", distanceM: 400, durationSec: 150, paceSecPerKm: null, notes: null },
         { phase: "work", distanceM: 2000, durationSec: 600, paceSecPerKm: null, notes: null },
+        { phase: "recovery", distanceM: null, durationSec: 120, paceSecPerKm: null, notes: null },
         { phase: "cooldown", distanceM: 1500, durationSec: 600, paceSecPerKm: null, notes: null },
       ],
     });
     expect(activityInputSchema("2026-11-25").safeParse(r.payload).success).toBe(true);
   });
 
-  it("respects manual total overrides on tempo runs and requires at least one repeat", () => {
+  it("respects manual total overrides on tempo runs and requires at least one repeat run", () => {
     const emptyTempo = newCardioForm({ id: ID, type: "running", runKind: "tempo", date: "2026-11-24" });
     const bad = cardioFormToPayload(emptyTempo, "km");
     expect(bad.ok).toBe(false);
     expect(!bad.ok && bad.errors.repeats).toBeTruthy();
     expect(!bad.ok && bad.errors.durationSec).toBeTruthy();
 
+    const badRecover = cardioFormToPayload(
+      {
+        ...emptyTempo,
+        repeats: [
+          {
+            key: "r1",
+            run: { key: "r1-run", distance: "2", duration: "10:00", pace: "" },
+            recover: { key: "r1-recover", distance: "", duration: "nope", pace: "" },
+          },
+        ],
+      },
+      "km",
+    );
+    expect(badRecover.ok).toBe(false);
+    expect(!badRecover.ok && badRecover.errors["repeats.0.recover.duration"]).toBeTruthy();
+
     const paceOnlyWithManualTotals = {
       ...emptyTempo,
       distance: "8.5",
       duration: "42:00",
-      repeats: [{ key: "r1", distance: "", duration: "", pace: "4:50" }],
+      repeats: [
+        {
+          key: "r1",
+          run: { key: "r1-run", distance: "", duration: "", pace: "4:50" },
+          recover: { key: "r1-recover", distance: "", duration: "", pace: "" },
+        },
+      ],
     };
     const ok = cardioFormToPayload(paceOnlyWithManualTotals, "km");
     expect(ok.ok).toBe(true);
@@ -202,23 +234,40 @@ describe("tempo run template", () => {
     });
   });
 
-  it("copies previous repeat values when adding a repeat", () => {
-    const next = addTempoRepeat([{ key: "r1", distance: "2", duration: "", pace: "4:55" }], "r2");
+  it("copies previous repeat run and recover values when adding a repeat", () => {
+    const next = addTempoRepeat(
+      [
+        {
+          key: "r1",
+          run: { key: "r1-run", distance: "2", duration: "", pace: "4:55" },
+          recover: { key: "r1-recover", distance: "0.4", duration: "2:00", pace: "" },
+        },
+      ],
+      "r2",
+    );
     expect(next).toEqual([
-      { key: "r1", distance: "2", duration: "", pace: "4:55" },
-      { key: "r2", distance: "2", duration: "", pace: "4:55" },
+      {
+        key: "r1",
+        run: { key: "r1-run", distance: "2", duration: "", pace: "4:55" },
+        recover: { key: "r1-recover", distance: "0.4", duration: "2:00", pace: "" },
+      },
+      {
+        key: "r2",
+        run: { key: "r2-run", distance: "2", duration: "", pace: "4:55" },
+        recover: { key: "r2-recover", distance: "0.4", duration: "2:00", pace: "" },
+      },
     ]);
   });
 
-  it("round-trips a saved tempo run without losing segments or auto-sum behavior", () => {
+  it("round-trips a saved tempo run with run+recover repeats without losing segments or auto-sum behavior", () => {
     const f = activityToCardioForm(
       {
         id: ID,
         type: "running",
         date: "2026-11-24",
         startTime: "07:00",
-        durationSec: 2400,
-        distanceM: 7000,
+        durationSec: 2670,
+        distanceM: 7400,
         avgHeartRate: 162,
         feel: "spicy",
         notes: "strong finish",
@@ -229,8 +278,10 @@ describe("tempo run template", () => {
         runSegments: [
           { id: "w", position: 1, phase: "warmup", distanceM: 1500, durationSec: 600, paceSecPerKm: null, notes: null },
           { id: "r1", position: 2, phase: "work", distanceM: 2000, durationSec: 600, paceSecPerKm: null, notes: null },
-          { id: "r2", position: 3, phase: "work", distanceM: 2000, durationSec: 600, paceSecPerKm: null, notes: null },
-          { id: "c", position: 4, phase: "cooldown", distanceM: 1500, durationSec: 600, paceSecPerKm: null, notes: null },
+          { id: "rec1", position: 3, phase: "recovery", distanceM: 400, durationSec: 150, paceSecPerKm: null, notes: null },
+          { id: "r2", position: 4, phase: "work", distanceM: 2000, durationSec: 600, paceSecPerKm: null, notes: null },
+          { id: "rec2", position: 5, phase: "recovery", distanceM: null, durationSec: 120, paceSecPerKm: null, notes: null },
+          { id: "c", position: 6, phase: "cooldown", distanceM: 1500, durationSec: 600, paceSecPerKm: null, notes: null },
         ],
         exercises: [],
       },
@@ -242,9 +293,56 @@ describe("tempo run template", () => {
     expect(f.duration).toBe("");
     expect(f.warmup).toMatchObject({ distance: "1.5", duration: "10:00" });
     expect(f.repeats).toHaveLength(2);
+    expect(f.repeats[0]!.run).toMatchObject({ distance: "2", duration: "10:00" });
+    expect(f.repeats[0]!.recover).toMatchObject({ distance: "0.4", duration: "2:30" });
+    expect(f.repeats[1]!.run).toMatchObject({ distance: "2", duration: "10:00" });
+    expect(f.repeats[1]!.recover).toMatchObject({ distance: "", duration: "2:00" });
     expect(f.cooldown).toMatchObject({ distance: "1.5", duration: "10:00" });
 
     const repacked = cardioFormToPayload(f, "km");
-    expect(repacked.ok && repacked.payload).toMatchObject({ distanceM: 7000, durationSec: 2400, runKind: "tempo" });
+    expect(repacked.ok && repacked.payload).toMatchObject({
+      distanceM: 7400,
+      durationSec: 2670,
+      runKind: "tempo",
+    });
+    expect(repacked.ok && repacked.payload.runSegments.map((s) => s.phase)).toEqual([
+      "warmup",
+      "work",
+      "recovery",
+      "work",
+      "recovery",
+      "cooldown",
+    ]);
+  });
+
+  it("remains backwards-compatible with saved tempo runs that have work-only repeats", () => {
+    const f = activityToCardioForm(
+      {
+        id: ID,
+        type: "running",
+        date: "2026-11-24",
+        startTime: "07:00",
+        durationSec: 1200,
+        distanceM: 4000,
+        avgHeartRate: null,
+        feel: null,
+        notes: null,
+        runKind: "tempo",
+        templateId: null,
+        createdAt: "",
+        updatedAt: "",
+        runSegments: [
+          { id: "r1", position: 1, phase: "work", distanceM: 2000, durationSec: 600, paceSecPerKm: null, notes: null },
+          { id: "r2", position: 2, phase: "work", distanceM: 2000, durationSec: 600, paceSecPerKm: null, notes: null },
+        ],
+        exercises: [],
+      },
+      "km",
+    );
+    expect(f.repeats).toHaveLength(2);
+    expect(f.repeats[0]!.run).toMatchObject({ distance: "2", duration: "10:00" });
+    expect(f.repeats[0]!.recover).toMatchObject({ distance: "", duration: "", pace: "" });
+    expect(f.repeats[1]!.run).toMatchObject({ distance: "2", duration: "10:00" });
+    expect(f.repeats[1]!.recover).toMatchObject({ distance: "", duration: "", pace: "" });
   });
 });

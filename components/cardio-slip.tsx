@@ -44,7 +44,7 @@ import { uuid } from "@/lib/uuid";
 const RUN_TEMPLATES: { kind: RunKind; label: string; hint: string }[] = [
   { kind: "regular", label: "RUN", hint: "just a run" },
   { kind: "long", label: "LONG RUN", hint: "steady miles" },
-  { kind: "tempo", label: "TEMPO", hint: "warm-up · repeats · cool-down" },
+  { kind: "tempo", label: "TEMPO", hint: "warm-up · run / recover repeats · cool-down" },
 ];
 
 const segCell =
@@ -52,6 +52,9 @@ const segCell =
 
 interface SegmentRowProps {
   title: string;
+  ariaPrefix?: string;
+  muted?: boolean;
+  placeholders?: { distance?: string; duration?: string; pace?: string };
   draft: RunSegmentDraft;
   resolved: ResolvedSegment;
   unit: DistanceUnit;
@@ -63,6 +66,9 @@ interface SegmentRowProps {
 
 function SegmentRow({
   title,
+  ariaPrefix,
+  muted,
+  placeholders,
   draft,
   resolved,
   unit,
@@ -71,17 +77,23 @@ function SegmentRow({
   onChange,
   onRemove,
 }: SegmentRowProps) {
+  const labelPrefix = ariaPrefix ?? title;
   const rowErrors = ["distance", "duration", "pace"]
     .map((f) => errors[`${errorPrefix}.${f}`])
     .filter(Boolean);
-  const distPlaceholder = resolved.derived === "distance" && resolved.derivedDisplay ? resolved.derivedDisplay : "0.0";
-  const durPlaceholder = resolved.derived === "duration" && resolved.derivedDisplay ? resolved.derivedDisplay : "10:00";
-  const pacePlaceholder = resolved.derived === "pace" && resolved.derivedDisplay ? resolved.derivedDisplay : "5:00";
+  const distPlaceholder =
+    resolved.derived === "distance" && resolved.derivedDisplay ? resolved.derivedDisplay : (placeholders?.distance ?? "0.0");
+  const durPlaceholder =
+    resolved.derived === "duration" && resolved.derivedDisplay ? resolved.derivedDisplay : (placeholders?.duration ?? "10:00");
+  const pacePlaceholder =
+    resolved.derived === "pace" && resolved.derivedDisplay ? resolved.derivedDisplay : (placeholders?.pace ?? "5:00");
 
   return (
     <div className="py-1.5">
       <div className="mb-1 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-extrabold tracking-[0.06em] text-ink">{title}</span>
+        <span className={`text-[11px] font-extrabold tracking-[0.06em] ${muted ? "text-muted" : "text-ink"}`}>
+          {title}
+        </span>
         <div className="flex items-center gap-2">
           {resolved.derived && resolved.derivedDisplay ? (
             <span className="text-[10px] font-extrabold text-muted">
@@ -95,7 +107,7 @@ function SegmentRow({
           {onRemove ? (
             <button
               type="button"
-              aria-label={`Remove ${title.toLowerCase()}`}
+              aria-label={`Remove ${labelPrefix.toLowerCase()}`}
               onClick={onRemove}
               className="flex h-6 items-center border border-red bg-white px-1.5 text-[10px] font-extrabold text-red"
             >
@@ -106,7 +118,7 @@ function SegmentRow({
       </div>
       <div className="grid grid-cols-3 gap-1.5">
         <input
-          aria-label={`${title} distance in ${unit}`}
+          aria-label={`${labelPrefix} distance in ${unit}`}
           aria-invalid={Boolean(errors[`${errorPrefix}.distance`])}
           inputMode="decimal"
           placeholder={distPlaceholder}
@@ -115,7 +127,7 @@ function SegmentRow({
           className={segCell}
         />
         <input
-          aria-label={`${title} duration`}
+          aria-label={`${labelPrefix} duration`}
           aria-invalid={Boolean(errors[`${errorPrefix}.duration`])}
           inputMode="numeric"
           placeholder={durPlaceholder}
@@ -124,7 +136,7 @@ function SegmentRow({
           className={segCell}
         />
         <input
-          aria-label={`${title} pace per ${unit}`}
+          aria-label={`${labelPrefix} pace per ${unit}`}
           aria-invalid={Boolean(errors[`${errorPrefix}.pace`])}
           inputMode="numeric"
           placeholder={pacePlaceholder}
@@ -189,10 +201,10 @@ export function CardioSlip({ mode, type, initialRunKind, distanceUnit, today, no
       : toMetres(distanceNum, distanceUnit);
   const pace = formatPace(durationSec, distanceM, distanceUnit);
 
-  const updateRepeat = (key: string, patch: Partial<RunSegmentDraft>) =>
+  const updateRepeat = (key: string, part: "run" | "recover", patch: Partial<RunSegmentDraft>) =>
     setForm((f) => ({
       ...f,
-      repeats: f.repeats.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+      repeats: f.repeats.map((r) => (r.key === key ? { ...r, [part]: { ...r[part], ...patch } } : r)),
     }));
 
   const removeRepeat = (key: string) =>
@@ -354,17 +366,47 @@ export function CardioSlip({ mode, type, initialRunKind, distanceUnit, today, no
             </div>
             <div className="mt-1 divide-y divide-dotted divide-rule">
               {form.repeats.map((rep, i) => (
-                <SegmentRow
-                  key={rep.key}
-                  title={`REPEAT ${i + 1}`}
-                  draft={rep}
-                  resolved={tempoSummary.repeats[i]!}
-                  unit={distanceUnit}
-                  errorPrefix={`repeats.${i}`}
-                  errors={errors}
-                  onChange={(patch) => updateRepeat(rep.key, patch)}
-                  onRemove={form.repeats.length > 1 ? () => removeRepeat(rep.key) : undefined}
-                />
+                <div key={rep.key} className="py-2">
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-extrabold tracking-[0.06em] text-ink">
+                      REPEAT {i + 1}
+                    </span>
+                    {form.repeats.length > 1 ? (
+                      <button
+                        type="button"
+                        aria-label={`Remove repeat ${i + 1}`}
+                        onClick={() => removeRepeat(rep.key)}
+                        className="flex h-6 items-center border border-red bg-white px-1.5 text-[10px] font-extrabold text-red"
+                      >
+                        ×
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="border-l-2 border-ink/30 pl-2.5">
+                    <SegmentRow
+                      title="RUN"
+                      ariaPrefix={`REPEAT ${i + 1} RUN`}
+                      draft={rep.run}
+                      resolved={tempoSummary.repeats[i]!.run}
+                      unit={distanceUnit}
+                      errorPrefix={`repeats.${i}.run`}
+                      errors={errors}
+                      onChange={(patch) => updateRepeat(rep.key, "run", patch)}
+                    />
+                    <SegmentRow
+                      title="RECOVER"
+                      ariaPrefix={`REPEAT ${i + 1} RECOVER`}
+                      muted
+                      placeholders={{ distance: "0.0", duration: "2:00", pace: "6:30" }}
+                      draft={rep.recover}
+                      resolved={tempoSummary.repeats[i]!.recover}
+                      unit={distanceUnit}
+                      errorPrefix={`repeats.${i}.recover`}
+                      errors={errors}
+                      onChange={(patch) => updateRepeat(rep.key, "recover", patch)}
+                    />
+                  </div>
+                </div>
               ))}
             </div>
             <FieldError id={errId("repeats")} message={errors.repeats} />
