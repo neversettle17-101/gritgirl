@@ -264,7 +264,7 @@ test("a week with a session on a period day is circled on the progress chart", a
     const notes = currentPage(page).getByTestId("period-notes");
     // Only the period day that had a session is listed.
     await expect(notes.getByText(/^BLOOD BANK DOWN · /)).toHaveText(`BLOOD BANK DOWN · ${dayMonth(today)}`);
-    await expect(notes).toContainText("Circled workouts fell on a logged period day.");
+    await expect(notes).toContainText("DIPS INSIDE A RED CIRCLE DON'T COUNT AGAINST YOU. BLOOD BANK WAS CLOSED FOR REPAIRS.");
     await expect(currentPage(page).getByTestId("session-row").first()).toContainText("(period day)");
     await expect(currentPage(page).getByTestId("session-row").last()).not.toContainText("(period day)");
 
