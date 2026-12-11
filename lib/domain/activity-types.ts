@@ -2,10 +2,22 @@
  * Activity shapes returned by the API (GET /api/activities[/:id]). camelCase,
  * SI units. Shared by route handlers, server components and client forms.
  */
-import type { Feel } from "@/lib/validation/activities";
+import type { Feel, RunKind, RunSegmentPhase } from "@/lib/validation/activities";
 
 export type ActivityType = "running" | "walking" | "strength";
 export type Tracking = "reps" | "time";
+export type { RunKind, RunSegmentPhase };
+
+export interface RunSegmentDetail {
+  id: string;
+  position: number;
+  phase: RunSegmentPhase;
+  distanceM: number | null;
+  durationSec: number | null;
+  /** SI seconds per km; set only when logged by pace without both distance and duration. */
+  paceSecPerKm: number | null;
+  notes: string | null;
+}
 
 export interface SetDetail {
   setNumber: number;
@@ -44,9 +56,13 @@ export interface ActivityDetail {
   feel: Feel | null;
   distanceM: number | null;
   avgHeartRate: number | null;
+  /** Running only; null for walks and strength. Legacy runs map to "regular". */
+  runKind: RunKind | null;
   templateId: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Running only (e.g. tempo warm-up / repeats / cool-down); [] otherwise. */
+  runSegments: RunSegmentDetail[];
   /** Strength only; [] for runs and walks. */
   exercises: ActivityExerciseDetail[];
 }
@@ -62,6 +78,24 @@ export const TYPE_LABEL: Record<ActivityType, string> = {
   walking: "WALK",
   strength: "STRENGTH",
 };
+
+export const RUN_KIND_LABEL: Record<RunKind, string> = {
+  regular: "RUN",
+  long: "LONG RUN",
+  tempo: "TEMPO RUN",
+};
+
+export const RUN_KIND_SHORT: Record<RunKind, string> = {
+  regular: "RUN",
+  long: "LONG",
+  tempo: "TEMPO",
+};
+
+/** Display label for receipts, ledgers and lists ("RUN", "LONG RUN", "TEMPO RUN", "WALK", "STRENGTH"). */
+export function activityLabel(a: { type: ActivityType; runKind?: RunKind | null }): string {
+  if (a.type === "running" && a.runKind) return RUN_KIND_LABEL[a.runKind];
+  return TYPE_LABEL[a.type];
+}
 
 /** URL slug used by the log routes: /log/run, /log/walk, /log/strength. */
 export const TYPE_SLUG: Record<ActivityType, "run" | "walk" | "strength"> = {

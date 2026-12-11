@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   activities,
   activityExercises,
+  activityRunSegments,
   exercises,
   exerciseSets,
   periodDays,
@@ -27,6 +28,7 @@ const ids = {
   aliceRunTemplate: randomUUID(),
   aliceTemplateExercise: randomUUID(),
   aliceRun: randomUUID(),
+  aliceRunSegment: randomUUID(),
   aliceLift: randomUUID(),
   aliceActivityExercise: randomUUID(),
   aliceSet: randomUUID(),
@@ -82,6 +84,14 @@ beforeAll(async () => {
       },
       { id: ids.aliceLift, userId: alice, type: "strength", date: "2026-11-24", durationSec: 3120 },
     ]);
+    await tx.insert(activityRunSegments).values({
+      id: ids.aliceRunSegment,
+      activityId: ids.aliceRun,
+      position: 1,
+      phase: "work",
+      distanceM: 2000,
+      durationSec: 600,
+    });
     await tx.insert(activityExercises).values({
       id: ids.aliceActivityExercise,
       activityId: ids.aliceLift,
@@ -109,6 +119,7 @@ describe("owner can use their own rows", () => {
   it("Alice reads everything she wrote", async () => {
     await asUser(db, alice, async (tx) => {
       expect(await tx.select().from(activities)).toHaveLength(2);
+      expect(await tx.select().from(activityRunSegments)).toHaveLength(1);
       expect(await tx.select().from(activityExercises)).toHaveLength(1);
       expect(await tx.select().from(exerciseSets)).toHaveLength(1);
       expect(await tx.select().from(workoutTemplates)).toHaveLength(2);
@@ -124,6 +135,7 @@ describe("owner can use their own rows", () => {
 describe("user B cannot read user A's rows", () => {
   it.each([
     ["activities", activities],
+    ["activity_run_segments", activityRunSegments],
     ["activity_exercises", activityExercises],
     ["exercise_sets", exerciseSets],
     ["workout_templates", workoutTemplates],
@@ -226,7 +238,18 @@ describe("user B cannot write user A's rows", () => {
     );
   });
 
-  it("cannot add exercises or sets under Alice's workout", async () => {
+  it("cannot add exercises, run segments or sets under Alice's workout", async () => {
+    await expectPgError(
+      asUser(db, bob, (tx) =>
+        tx.insert(activityRunSegments).values({
+          activityId: ids.aliceRun,
+          position: 2,
+          phase: "cooldown",
+          durationSec: 300,
+        }),
+      ),
+      { code: RLS_VIOLATION },
+    );
     await expectPgError(
       asUser(db, bob, (tx) =>
         tx.insert(activityExercises).values({

@@ -81,6 +81,13 @@ export function paceSecondsPer(
   return durationSec / fromMetres(distanceM, unit);
 }
 
+/** Formats seconds-per-unit as "6:12" (without unit suffix). */
+export function formatPaceValue(secPerUnit: number): string {
+  const total = Math.max(0, Math.round(secPerUnit));
+  const min = Math.floor(total / 60);
+  return `${min}:${String(total % 60).padStart(2, "0")}`;
+}
+
 /** "6:12 /km". "—" when pace cannot be derived. */
 export function formatPace(
   durationSec: number | null | undefined,
@@ -89,9 +96,47 @@ export function formatPace(
 ): string {
   const pace = paceSecondsPer(durationSec, distanceM, unit);
   if (pace === null) return "—";
-  const total = Math.round(pace);
-  const min = Math.floor(total / 60);
-  return `${min}:${String(total % 60).padStart(2, "0")} /${unit}`;
+  return `${formatPaceValue(pace)} /${unit}`;
+}
+
+/** Converts seconds per display unit (/km or /mi) to SI seconds per km. */
+export function toPaceSecPerKm(secPerUnit: number, unit: DistanceUnit): number {
+  return Math.round(unit === "km" ? secPerUnit : (secPerUnit * METRES_PER_KM) / METRES_PER_MILE);
+}
+
+/** Converts SI seconds per km to seconds per display unit (/km or /mi). */
+export function fromPaceSecPerKm(paceSecPerKm: number, unit: DistanceUnit): number {
+  return unit === "km" ? paceSecPerKm : (paceSecPerKm * METRES_PER_MILE) / METRES_PER_KM;
+}
+
+/** Formats stored SI pace (sec/km) in the user's display unit: "5:00 /km" or "8:03 /mi". */
+export function formatPaceFromSecPerKm(paceSecPerKm: number | null | undefined, unit: DistanceUnit): string {
+  if (!paceSecPerKm || paceSecPerKm <= 0) return "—";
+  return `${formatPaceValue(fromPaceSecPerKm(paceSecPerKm, unit))} /${unit}`;
+}
+
+/**
+ * Parses a typed pace like "5:00", "4:45", "5:00 /km", "8:05/mi", or "5" (= 5:00)
+ * into seconds per display unit. Returns null for empty, zero, or invalid input.
+ */
+export function parsePaceSeconds(input: string): number | null {
+  const cleaned = input
+    .trim()
+    .toLowerCase()
+    .replace(/\s*\/\s*(km|mi|mile|miles)\s*$/i, "");
+  if (!cleaned) return null;
+  if (/^\d+:\d{1,2}$/.test(cleaned)) {
+    const [m, s] = cleaned.split(":").map(Number);
+    if (s! >= 60) return null;
+    const total = m! * 60 + s!;
+    return total > 0 ? total : null;
+  }
+  const bare = /^(\d+(?:\.\d+)?)$/.exec(cleaned);
+  if (bare) {
+    const total = Math.round(Number(bare[1]) * 60);
+    return total > 0 ? total : null;
+  }
+  return null;
 }
 
 // ───────── durations ─────────

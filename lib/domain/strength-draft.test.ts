@@ -219,9 +219,11 @@ describe("edit round trip", () => {
     feel: "spicy",
     distanceM: null,
     avgHeartRate: null,
+    runKind: null,
     templateId: null,
     createdAt: "",
     updatedAt: "",
+    runSegments: [],
     exercises: [
       {
         id: "a",

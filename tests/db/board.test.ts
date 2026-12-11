@@ -36,9 +36,11 @@ async function boardFor(tx: Tx, view: "day" | "week" | "month", date: string) {
     feel: r.feel,
     distanceM: r.distanceM,
     avgHeartRate: r.avgHeartRate,
+    runKind: r.type === "running" ? (r.runKind ?? "regular") : null,
     templateId: r.templateId,
     createdAt: String(r.createdAt),
     updatedAt: String(r.updatedAt),
+    runSegments: [],
     exercises: [],
   }));
   return buildBoard({ range, today: TODAY, activities: acts, streakDates: dates.map((d) => d.date) });

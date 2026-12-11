@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildRunningProgress, formatRunningChange, formatRunningDistance, type ProgressRun } from "./running-progress";
+import { buildRunningProgress, formatRunKindMix, formatRunningChange, formatRunningDistance, type ProgressRun } from "./running-progress";
 import { formatPace } from "./units";
 
 const run = (date: string, distanceM: number | null = 5000, durationSec = 1800): ProgressRun => ({ id: date, date, distanceM, durationSec });
@@ -41,5 +41,17 @@ describe("running progress", () => {
     expect(formatRunningChange(1000, "km")).toBe("+1.00 KM");
     expect(formatRunningChange(-1609.344, "mi")).toBe("−1.00 MI");
     expect(formatRunningChange(0, "km")).toBe("±0.00 KM");
+  });
+  it("tracks run template counts per week and formats a mix only when non-regular runs exist", () => {
+    const [regularOnly] = buildRunningProgress([run("2026-11-23")], 1);
+    expect(regularOnly!.byKind).toEqual({ regular: 1, long: 0, tempo: 0 });
+    expect(formatRunKindMix(regularOnly!.byKind)).toBeNull();
+
+    const [mixed] = buildRunningProgress([
+      { ...run("2026-11-23"), runKind: "tempo" },
+      { ...run("2026-11-24"), runKind: "long" },
+    ], 1);
+    expect(mixed!.byKind).toEqual({ regular: 0, long: 1, tempo: 1 });
+    expect(formatRunKindMix(mixed!.byKind)).toBe("1 LONG · 1 TEMPO");
   });
 });

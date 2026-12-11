@@ -158,9 +158,43 @@ describe("POST /api/activities", () => {
         feel: null,
         notes: null,
         templateId: null,
+        runKind: "regular",
+        runSegments: [],
       },
       p_replace: false,
     });
+  });
+
+  it("creates a tempo run with structured segments", async () => {
+    const id = randomUUID();
+    state.rpc.save_activity = { data: id, error: null };
+    state.activityRow = row(id, {
+      run_kind: "tempo",
+      duration_sec: 2400,
+      distance_m: 7000,
+      activity_run_segments: [
+        { id: "s2", position: 2, phase: "work", distance_m: 2000, duration_sec: 600, pace_sec_per_km: null, notes: null },
+        { id: "s1", position: 1, phase: "warmup", distance_m: 1500, duration_sec: 600, pace_sec_per_km: null, notes: null },
+      ],
+    });
+    const res = await activitiesRoute.POST(
+      json("/api/activities", "POST", {
+        id,
+        type: "running",
+        runKind: "tempo",
+        date: "2020-01-01",
+        durationSec: 2400,
+        distanceM: 7000,
+        runSegments: [
+          { phase: "warmup", distanceM: 1500, durationSec: 600 },
+          { phase: "work", distanceM: 2000, durationSec: 600 },
+        ],
+      }),
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.activity.runKind).toBe("tempo");
+    expect(body.activity.runSegments.map((s: { phase: string }) => s.phase)).toEqual(["warmup", "work"]);
   });
 
   it("maps a duplicate id to 409", async () => {

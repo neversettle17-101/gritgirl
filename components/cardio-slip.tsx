@@ -16,15 +16,137 @@ import {
 } from "@/components/ui";
 import { FromRegularBanner, RegularOffer, useRegularOffer } from "@/components/regulars/slip-regular";
 import { ApiError, createActivity, replaceActivity } from "@/lib/client/api";
-import { cardioFormToPayload, newCardioForm, stepDistance, type CardioForm } from "@/lib/domain/cardio-form";
+import { activityLabel, type RunKind } from "@/lib/domain/activity-types";
+import {
+  addTempoRepeat,
+  cardioFormToPayload,
+  newCardioForm,
+  stepDistance,
+  summarizeTempoForm,
+  type CardioForm,
+  type ResolvedSegment,
+  type RunSegmentDraft,
+} from "@/lib/domain/cardio-form";
 import type { TemplateDetail } from "@/lib/domain/template-types";
 import { cardioFormDiffers, templateToCardioForm } from "@/lib/domain/templates";
-import { formatMinutes, formatPace, parseDecimal, parseDuration, toMetres, type DistanceUnit } from "@/lib/domain/units";
+import {
+  formatClock,
+  formatDistance,
+  formatMinutes,
+  formatPace,
+  parseDecimal,
+  parseDuration,
+  toMetres,
+  type DistanceUnit,
+} from "@/lib/domain/units";
 import { uuid } from "@/lib/uuid";
+
+const RUN_TEMPLATES: { kind: RunKind; label: string; hint: string }[] = [
+  { kind: "regular", label: "RUN", hint: "just a run" },
+  { kind: "long", label: "LONG RUN", hint: "steady miles" },
+  { kind: "tempo", label: "TEMPO", hint: "warm-up · repeats · cool-down" },
+];
+
+const segCell =
+  "h-10 w-full min-w-0 border-2 border-ink bg-white px-2 text-center text-sm font-extrabold outline-none placeholder:font-normal placeholder:text-muted/70 focus-visible:ring-2 focus-visible:ring-blue aria-[invalid=true]:border-red aria-[invalid=true]:bg-red/10";
+
+interface SegmentRowProps {
+  title: string;
+  draft: RunSegmentDraft;
+  resolved: ResolvedSegment;
+  unit: DistanceUnit;
+  errorPrefix: string;
+  errors: Record<string, string>;
+  onChange: (patch: Partial<RunSegmentDraft>) => void;
+  onRemove?: () => void;
+}
+
+function SegmentRow({
+  title,
+  draft,
+  resolved,
+  unit,
+  errorPrefix,
+  errors,
+  onChange,
+  onRemove,
+}: SegmentRowProps) {
+  const rowErrors = ["distance", "duration", "pace"]
+    .map((f) => errors[`${errorPrefix}.${f}`])
+    .filter(Boolean);
+  const distPlaceholder = resolved.derived === "distance" && resolved.derivedDisplay ? resolved.derivedDisplay : "0.0";
+  const durPlaceholder = resolved.derived === "duration" && resolved.derivedDisplay ? resolved.derivedDisplay : "10:00";
+  const pacePlaceholder = resolved.derived === "pace" && resolved.derivedDisplay ? resolved.derivedDisplay : "5:00";
+
+  return (
+    <div className="py-1.5">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className="text-[11px] font-extrabold tracking-[0.06em] text-ink">{title}</span>
+        <div className="flex items-center gap-2">
+          {resolved.derived && resolved.derivedDisplay ? (
+            <span className="text-[10px] font-extrabold text-muted">
+              {resolved.derived === "pace"
+                ? `= ${resolved.derivedDisplay} /${unit.toUpperCase()}`
+                : resolved.derived === "distance"
+                  ? `= ${resolved.derivedDisplay} ${unit.toUpperCase()}`
+                  : `= ${resolved.derivedDisplay}`}
+            </span>
+          ) : null}
+          {onRemove ? (
+            <button
+              type="button"
+              aria-label={`Remove ${title.toLowerCase()}`}
+              onClick={onRemove}
+              className="flex h-6 items-center border border-red bg-white px-1.5 text-[10px] font-extrabold text-red"
+            >
+              ×
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-1.5">
+        <input
+          aria-label={`${title} distance in ${unit}`}
+          aria-invalid={Boolean(errors[`${errorPrefix}.distance`])}
+          inputMode="decimal"
+          placeholder={distPlaceholder}
+          value={draft.distance}
+          onChange={(e) => onChange({ distance: e.target.value })}
+          className={segCell}
+        />
+        <input
+          aria-label={`${title} duration`}
+          aria-invalid={Boolean(errors[`${errorPrefix}.duration`])}
+          inputMode="numeric"
+          placeholder={durPlaceholder}
+          value={draft.duration}
+          onChange={(e) => onChange({ duration: e.target.value })}
+          className={segCell}
+        />
+        <input
+          aria-label={`${title} pace per ${unit}`}
+          aria-invalid={Boolean(errors[`${errorPrefix}.pace`])}
+          inputMode="numeric"
+          placeholder={pacePlaceholder}
+          value={draft.pace}
+          onChange={(e) => onChange({ pace: e.target.value })}
+          className={segCell}
+        />
+      </div>
+      {rowErrors.length ? (
+        <p role="alert" className="mt-1 text-[11px] font-extrabold text-red">
+          {rowErrors[0]}
+        </p>
+      ) : null}
+    </div>
+  );
+}
 
 interface Props {
   mode: "new" | "edit";
   type: "running" | "walking";
+  /** Optional initial run template for new runs (regular | long | tempo). */
+  initialRunKind?: RunKind;
   distanceUnit: DistanceUnit;
   /** new: today's local date and time; edit: the saved activity as a form */
   today?: string;
@@ -34,12 +156,12 @@ interface Props {
   regular?: TemplateDetail;
 }
 
-/** Run / walk order slip (mockup 5): distance, duration, time, HR, feel, comments, derived pace. */
-export function CardioSlip({ mode, type, distanceUnit, today, nowTime, initial, regular }: Props) {
+/** Run / walk order slip (mockup 5): templates for runs, structured tempo segments, derived pace. */
+export function CardioSlip({ mode, type, initialRunKind, distanceUnit, today, nowTime, initial, regular }: Props) {
   const router = useRouter();
   const [form, setForm] = useState<CardioForm>(() => {
     if (initial) return initial;
-    const o = { id: uuid(), type, date: today ?? "", startTime: nowTime };
+    const o = { id: uuid(), type, runKind: initialRunKind, date: today ?? "", startTime: nowTime };
     return regular ? templateToCardioForm(regular, o, distanceUnit) : newCardioForm(o);
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -51,12 +173,33 @@ export function CardioSlip({ mode, type, distanceUnit, today, nowTime, initial, 
 
   const set = <K extends keyof CardioForm>(k: K, v: CardioForm[K]) => setForm((f) => ({ ...f, [k]: v }));
 
-  const word = form.type === "walking" ? "walk" : "run";
+  const isRunning = form.type === "running";
+  const isTempo = isRunning && form.runKind === "tempo";
+  const label = activityLabel(form);
+  const word = form.type === "walking" ? "walk" : form.runKind === "long" ? "long run" : form.runKind === "tempo" ? "tempo run" : "run";
   const unit = distanceUnit.toUpperCase();
-  const durationSec = parseDuration(form.duration, "minutes");
+
+  const tempoSummary = isTempo ? summarizeTempoForm(form, distanceUnit) : null;
+  const durationSec = isTempo ? tempoSummary!.totalDurationSec : parseDuration(form.duration, "minutes");
   const distanceNum = parseDecimal(form.distance);
-  const distanceM = distanceNum === null ? null : toMetres(distanceNum, distanceUnit);
+  const distanceM = isTempo
+    ? tempoSummary!.totalDistanceM
+    : distanceNum === null
+      ? null
+      : toMetres(distanceNum, distanceUnit);
   const pace = formatPace(durationSec, distanceM, distanceUnit);
+
+  const updateRepeat = (key: string, patch: Partial<RunSegmentDraft>) =>
+    setForm((f) => ({
+      ...f,
+      repeats: f.repeats.map((r) => (r.key === key ? { ...r, ...patch } : r)),
+    }));
+
+  const removeRepeat = (key: string) =>
+    setForm((f) => ({
+      ...f,
+      repeats: f.repeats.length > 1 ? f.repeats.filter((r) => r.key !== key) : f.repeats,
+    }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -94,6 +237,15 @@ export function CardioSlip({ mode, type, distanceUnit, today, nowTime, initial, 
   }
 
   const errId = (k: string) => (errors[k] ? `err-${k}` : undefined);
+  const summaryDistance = distanceM ? `${formatDistance(distanceM, distanceUnit)} ${unit}` : "";
+  const commentsPlaceholder =
+    form.type === "walking"
+      ? "park loop, errands, good podcast…"
+      : form.runKind === "long"
+        ? "fuel, water stops, negative split…"
+        : form.runKind === "tempo"
+          ? "splits felt controlled, windy on repeat 3…"
+          : "hills, headwind, new shoes…";
 
   return (
     <main className="mx-auto flex w-full max-w-xl flex-col px-5 pt-14 pb-36">
@@ -139,113 +291,308 @@ export function CardioSlip({ mode, type, distanceUnit, today, nowTime, initial, 
           </div>
         ) : null}
 
-        <div className={labelClass} aria-hidden="true">
-          QTY · DISTANCE
-        </div>
-        <div className="mt-1.5 flex items-center justify-between gap-2">
-          <button
-            type="button"
-            aria-label="Less distance"
-            onClick={() => set("distance", stepDistance(form.distance, -0.1))}
-            className="size-12 shrink-0 border-2 border-ink bg-white text-[22px] font-extrabold"
-          >
-            −
-          </button>
-          <div className="flex min-w-0 items-baseline justify-center">
-            <input
-              aria-label={`Distance in ${distanceUnit}`}
-              aria-invalid={Boolean(errors.distanceM)}
-              aria-describedby={errId("distanceM")}
-              inputMode="decimal"
-              placeholder="0.0"
-              value={form.distance}
-              onChange={(e) => set("distance", e.target.value)}
-              className="w-[4.5ch] min-w-0 bg-transparent text-center font-display text-[50px] leading-none font-extrabold outline-none placeholder:text-rule focus-visible:bg-yellow/40"
-            />
-            <span className="text-sm font-extrabold">{unit}</span>
-          </div>
-          <button
-            type="button"
-            aria-label="More distance"
-            onClick={() => set("distance", stepDistance(form.distance, 0.1))}
-            className="size-12 shrink-0 border-2 border-ink bg-white text-[22px] font-extrabold"
-          >
-            +
-          </button>
-        </div>
-        <FieldError id={errId("distanceM")} message={errors.distanceM} />
+        {isRunning ? (
+          <>
+            <div className={labelClass}>RUN TEMPLATE</div>
+            <div role="group" aria-label="Run template" className="mt-1.5 flex gap-1.5">
+              {RUN_TEMPLATES.map((tpl) => {
+                const active = form.runKind === tpl.kind;
+                return (
+                  <button
+                    key={tpl.kind}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      set("runKind", tpl.kind);
+                      setErrors({});
+                    }}
+                    className={`h-9 flex-1 border-2 border-ink text-[11px] font-extrabold ${
+                      active ? "bg-ink text-white" : "bg-white text-ink"
+                    }`}
+                  >
+                    {tpl.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-[10px] text-muted">
+              {RUN_TEMPLATES.find((t) => t.kind === form.runKind)?.hint}
+            </p>
+            <Dashed className="my-3.5" />
+          </>
+        ) : null}
 
-        <Dashed className="my-3.5" />
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="duration" className={labelClass}>
-              DURATION
-            </label>
-            <input
-              id="duration"
-              inputMode="numeric"
-              placeholder="31:04"
-              value={form.duration}
-              aria-invalid={Boolean(errors.durationSec)}
-              aria-describedby={errId("durationSec")}
-              onChange={(e) => set("duration", e.target.value)}
-              className={inputClass}
-            />
-            <FieldError id={errId("durationSec")} message={errors.durationSec} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="start-time" className={labelClass}>
-              TIME
-            </label>
-            <input
-              id="start-time"
-              type="time"
-              value={form.startTime}
-              onChange={(e) => set("startTime", e.target.value)}
-              className={inputClass}
-            />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="date" className={labelClass}>
-              DATE
-            </label>
-            <input
-              id="date"
-              type="date"
-              value={form.date}
-              aria-invalid={Boolean(errors.date)}
-              aria-describedby={errId("date")}
-              onChange={(e) => set("date", e.target.value)}
-              className={`${inputClass} text-sm`}
-            />
-            <FieldError id={errId("date")} message={errors.date} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="hr" className={labelClass}>
-              AVG HEART RATE
-            </label>
-            <div className="relative">
-              <input
-                id="hr"
-                inputMode="numeric"
-                placeholder="—"
-                value={form.avgHeartRate}
-                aria-invalid={Boolean(errors.avgHeartRate)}
-                aria-describedby={errId("avgHeartRate")}
-                onChange={(e) => set("avgHeartRate", e.target.value)}
-                className={`${inputClass} pr-12`}
+        {isTempo && tempoSummary ? (
+          <>
+            <div className="grid grid-cols-3 gap-1.5 border-b-2 border-dashed border-ink pb-1.5 text-center text-[10px] font-extrabold text-muted">
+              <span>DIST ({unit})</span>
+              <span>TIME</span>
+              <span>PACE (/{unit})</span>
+            </div>
+            <p className="mt-1 text-[10px] text-muted">
+              Enter any two per block (e.g. distance + pace) to calculate the third.
+            </p>
+
+            <div className="mt-2">
+              <SegmentRow
+                title="WARM-UP"
+                draft={form.warmup}
+                resolved={tempoSummary.warmup}
+                unit={distanceUnit}
+                errorPrefix="warmup"
+                errors={errors}
+                onChange={(patch) => setForm((f) => ({ ...f, warmup: { ...f.warmup, ...patch } }))}
               />
-              <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[11px] font-extrabold text-muted">
-                BPM
+            </div>
+
+            <Dashed className="my-2.5" />
+            <div className="flex items-center justify-between">
+              <span className={labelClass}>TEMPO REPEATS</span>
+              <span className="text-[10px] font-extrabold text-muted">
+                {form.repeats.length} {form.repeats.length === 1 ? "REPEAT" : "REPEATS"}
               </span>
             </div>
-            <FieldError id={errId("avgHeartRate")} message={errors.avgHeartRate} />
-          </div>
-        </div>
-        <p className="mt-2.5 flex justify-between font-extrabold" aria-live="polite">
-          <span className="text-muted">PACE</span>
-          <span data-testid="pace">{pace === "—" ? "—" : pace.toUpperCase()}</span>
-        </p>
+            <div className="mt-1 divide-y divide-dotted divide-rule">
+              {form.repeats.map((rep, i) => (
+                <SegmentRow
+                  key={rep.key}
+                  title={`REPEAT ${i + 1}`}
+                  draft={rep}
+                  resolved={tempoSummary.repeats[i]!}
+                  unit={distanceUnit}
+                  errorPrefix={`repeats.${i}`}
+                  errors={errors}
+                  onChange={(patch) => updateRepeat(rep.key, patch)}
+                  onRemove={form.repeats.length > 1 ? () => removeRepeat(rep.key) : undefined}
+                />
+              ))}
+            </div>
+            <FieldError id={errId("repeats")} message={errors.repeats} />
+            <button
+              type="button"
+              onClick={() => setForm((f) => ({ ...f, repeats: addTempoRepeat(f.repeats, uuid()) }))}
+              className="mt-2 h-10 w-full border-2 border-dashed border-ink text-xs font-extrabold hover:bg-yellow/40"
+            >
+              + ADD REPEAT
+            </button>
+
+            <Dashed className="my-2.5" />
+            <SegmentRow
+              title="COOL-DOWN"
+              draft={form.cooldown}
+              resolved={tempoSummary.cooldown}
+              unit={distanceUnit}
+              errorPrefix="cooldown"
+              errors={errors}
+              onChange={(patch) => setForm((f) => ({ ...f, cooldown: { ...f.cooldown, ...patch } }))}
+            />
+
+            <Dashed className="my-3.5" />
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="total-distance" className={labelClass}>
+                  TOTAL DISTANCE ({unit})
+                </label>
+                <input
+                  id="total-distance"
+                  aria-label={`Distance in ${distanceUnit}`}
+                  aria-invalid={Boolean(errors.distanceM)}
+                  aria-describedby={errId("distanceM")}
+                  inputMode="decimal"
+                  placeholder={
+                    tempoSummary.segmentDistanceM
+                      ? formatDistance(tempoSummary.segmentDistanceM, distanceUnit)
+                      : "auto"
+                  }
+                  value={form.distance}
+                  onChange={(e) => set("distance", e.target.value)}
+                  className={inputClass}
+                />
+                <FieldError id={errId("distanceM")} message={errors.distanceM} />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="duration" className={labelClass}>
+                  TOTAL DURATION
+                </label>
+                <input
+                  id="duration"
+                  inputMode="numeric"
+                  placeholder={
+                    tempoSummary.segmentDurationSec ? formatClock(tempoSummary.segmentDurationSec) : "auto"
+                  }
+                  value={form.duration}
+                  aria-invalid={Boolean(errors.durationSec)}
+                  aria-describedby={errId("durationSec")}
+                  onChange={(e) => set("duration", e.target.value)}
+                  className={inputClass}
+                />
+                <FieldError id={errId("durationSec")} message={errors.durationSec} />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="start-time" className={labelClass}>
+                  TIME
+                </label>
+                <input
+                  id="start-time"
+                  type="time"
+                  value={form.startTime}
+                  onChange={(e) => set("startTime", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="date" className={labelClass}>
+                  DATE
+                </label>
+                <input
+                  id="date"
+                  type="date"
+                  value={form.date}
+                  aria-invalid={Boolean(errors.date)}
+                  aria-describedby={errId("date")}
+                  onChange={(e) => set("date", e.target.value)}
+                  className={`${inputClass} text-sm`}
+                />
+                <FieldError id={errId("date")} message={errors.date} />
+              </div>
+              <div className="col-span-2 flex flex-col gap-1">
+                <label htmlFor="hr" className={labelClass}>
+                  AVG HEART RATE
+                </label>
+                <div className="relative">
+                  <input
+                    id="hr"
+                    inputMode="numeric"
+                    placeholder="—"
+                    value={form.avgHeartRate}
+                    aria-invalid={Boolean(errors.avgHeartRate)}
+                    aria-describedby={errId("avgHeartRate")}
+                    onChange={(e) => set("avgHeartRate", e.target.value)}
+                    className={`${inputClass} pr-12`}
+                  />
+                  <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[11px] font-extrabold text-muted">
+                    BPM
+                  </span>
+                </div>
+                <FieldError id={errId("avgHeartRate")} message={errors.avgHeartRate} />
+              </div>
+            </div>
+            <p className="mt-2.5 flex justify-between font-extrabold" aria-live="polite">
+              <span className="text-muted">OVERALL PACE</span>
+              <span data-testid="pace">{pace === "—" ? "—" : pace.toUpperCase()}</span>
+            </p>
+          </>
+        ) : (
+          <>
+            <div className={labelClass} aria-hidden="true">
+              QTY · DISTANCE
+            </div>
+            <div className="mt-1.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                aria-label="Less distance"
+                onClick={() => set("distance", stepDistance(form.distance, -0.1))}
+                className="size-12 shrink-0 border-2 border-ink bg-white text-[22px] font-extrabold"
+              >
+                −
+              </button>
+              <div className="flex min-w-0 items-baseline justify-center">
+                <input
+                  aria-label={`Distance in ${distanceUnit}`}
+                  aria-invalid={Boolean(errors.distanceM)}
+                  aria-describedby={errId("distanceM")}
+                  inputMode="decimal"
+                  placeholder="0.0"
+                  value={form.distance}
+                  onChange={(e) => set("distance", e.target.value)}
+                  className="w-[4.5ch] min-w-0 bg-transparent text-center font-display text-[50px] leading-none font-extrabold outline-none placeholder:text-rule focus-visible:bg-yellow/40"
+                />
+                <span className="text-sm font-extrabold">{unit}</span>
+              </div>
+              <button
+                type="button"
+                aria-label="More distance"
+                onClick={() => set("distance", stepDistance(form.distance, 0.1))}
+                className="size-12 shrink-0 border-2 border-ink bg-white text-[22px] font-extrabold"
+              >
+                +
+              </button>
+            </div>
+            <FieldError id={errId("distanceM")} message={errors.distanceM} />
+
+            <Dashed className="my-3.5" />
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="duration" className={labelClass}>
+                  DURATION
+                </label>
+                <input
+                  id="duration"
+                  inputMode="numeric"
+                  placeholder="31:04"
+                  value={form.duration}
+                  aria-invalid={Boolean(errors.durationSec)}
+                  aria-describedby={errId("durationSec")}
+                  onChange={(e) => set("duration", e.target.value)}
+                  className={inputClass}
+                />
+                <FieldError id={errId("durationSec")} message={errors.durationSec} />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="start-time" className={labelClass}>
+                  TIME
+                </label>
+                <input
+                  id="start-time"
+                  type="time"
+                  value={form.startTime}
+                  onChange={(e) => set("startTime", e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="date" className={labelClass}>
+                  DATE
+                </label>
+                <input
+                  id="date"
+                  type="date"
+                  value={form.date}
+                  aria-invalid={Boolean(errors.date)}
+                  aria-describedby={errId("date")}
+                  onChange={(e) => set("date", e.target.value)}
+                  className={`${inputClass} text-sm`}
+                />
+                <FieldError id={errId("date")} message={errors.date} />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="hr" className={labelClass}>
+                  AVG HEART RATE
+                </label>
+                <div className="relative">
+                  <input
+                    id="hr"
+                    inputMode="numeric"
+                    placeholder="—"
+                    value={form.avgHeartRate}
+                    aria-invalid={Boolean(errors.avgHeartRate)}
+                    aria-describedby={errId("avgHeartRate")}
+                    onChange={(e) => set("avgHeartRate", e.target.value)}
+                    className={`${inputClass} pr-12`}
+                  />
+                  <span className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[11px] font-extrabold text-muted">
+                    BPM
+                  </span>
+                </div>
+                <FieldError id={errId("avgHeartRate")} message={errors.avgHeartRate} />
+              </div>
+            </div>
+            <p className="mt-2.5 flex justify-between font-extrabold" aria-live="polite">
+              <span className="text-muted">PACE</span>
+              <span data-testid="pace">{pace === "—" ? "—" : pace.toUpperCase()}</span>
+            </p>
+          </>
+        )}
 
         <Dashed className="mt-3.5 mb-2" />
         <FeelPicker value={form.feel} onChange={(f) => set("feel", f)} />
@@ -259,7 +606,7 @@ export function CardioSlip({ mode, type, distanceUnit, today, nowTime, initial, 
           rows={2}
           maxLength={2000}
           value={form.notes}
-          placeholder="hills, headwind, new shoes…"
+          placeholder={commentsPlaceholder}
           onChange={(e) => set("notes", e.target.value)}
           className="mt-1 w-full border-2 border-ink bg-white p-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-blue"
         />
@@ -275,7 +622,7 @@ export function CardioSlip({ mode, type, distanceUnit, today, nowTime, initial, 
         <Dashed className="my-2" />
         <div className="flex justify-between text-sm font-extrabold">
           <span>
-            {word.toUpperCase()} {distanceNum ? `${distanceNum} ${unit}` : ""}
+            {label} {summaryDistance}
           </span>
           <span>{formatMinutes(durationSec)}</span>
         </div>

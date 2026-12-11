@@ -6,6 +6,9 @@ import type {
   ActivityDetail,
   ExerciseSummary,
   LastSets,
+  RunKind,
+  RunSegmentDetail,
+  RunSegmentPhase,
   SetDetail,
   Tracking,
 } from "@/lib/domain/activity-types";
@@ -13,13 +16,26 @@ import type { Feel } from "@/lib/validation/activities";
 
 export const ACTIVITY_SELECT = `
   id, type, date, start_time, duration_sec, notes, feel, distance_m, avg_heart_rate,
-  template_id, created_at, updated_at,
+  run_kind, template_id, created_at, updated_at,
+  activity_run_segments (
+    id, position, phase, distance_m, duration_sec, pace_sec_per_km, notes
+  ),
   activity_exercises (
     id, position, notes,
     exercise:exercises ( id, name, tracking, owner_user_id ),
     exercise_sets ( set_number, reps, duration_sec, weight_kg )
   )
 `;
+
+export interface RunSegmentRow {
+  id: string;
+  position: number;
+  phase: RunSegmentPhase;
+  distance_m: number | null;
+  duration_sec: number | null;
+  pace_sec_per_km: number | null;
+  notes: string | null;
+}
 
 export interface SetRow {
   set_number: number;
@@ -38,9 +54,11 @@ export interface ActivityRow {
   feel: Feel | null;
   distance_m: number | null;
   avg_heart_rate: number | null;
+  run_kind?: RunKind | null;
   template_id: string | null;
   created_at: string;
   updated_at: string;
+  activity_run_segments?: RunSegmentRow[];
   activity_exercises?: {
     id: string;
     position: number;
@@ -70,7 +88,23 @@ export function mapSet(s: SetRow): SetDetail {
   };
 }
 
+export function mapRunSegment(s: RunSegmentRow): RunSegmentDetail {
+  return {
+    id: s.id,
+    position: s.position,
+    phase: s.phase,
+    distanceM: s.distance_m,
+    durationSec: s.duration_sec,
+    paceSecPerKm: s.pace_sec_per_km,
+    notes: s.notes,
+  };
+}
+
 export function mapActivity(r: ActivityRow): ActivityDetail {
+  const runSegments = (r.activity_run_segments ?? [])
+    .slice()
+    .sort((a, b) => a.position - b.position)
+    .map(mapRunSegment);
   const exercises = (r.activity_exercises ?? [])
     .slice()
     .sort((a, b) => a.position - b.position)
@@ -99,9 +133,11 @@ export function mapActivity(r: ActivityRow): ActivityDetail {
     feel: r.feel,
     distanceM: r.distance_m,
     avgHeartRate: r.avg_heart_rate,
+    runKind: r.type === "running" ? (r.run_kind ?? "regular") : null,
     templateId: r.template_id,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
+    runSegments,
     exercises,
   };
 }

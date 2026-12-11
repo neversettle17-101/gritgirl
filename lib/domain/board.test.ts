@@ -32,9 +32,11 @@ function act(o: Partial<ActivityDetail> & Pick<ActivityDetail, "date" | "type">)
     feel: null,
     distanceM: null,
     avgHeartRate: null,
+    runKind: o.type === "running" ? "regular" : null,
     templateId: null,
     createdAt: `2026-01-01T00:00:${String(seq % 60).padStart(2, "0")}Z`,
     updatedAt: "2026-01-01T00:00:00Z",
+    runSegments: [],
     exercises: [],
     ...o,
   };

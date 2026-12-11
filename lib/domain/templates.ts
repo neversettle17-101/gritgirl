@@ -10,7 +10,7 @@
  *   • the Regulars editor form (display units ↔ SI API document).
  *   • the compact card lines on Home and the Regulars screen.
  */
-import type { LastSets, SetDetail } from "@/lib/domain/activity-types";
+import { RUN_KIND_LABEL, type LastSets, type RunKind, type SetDetail } from "@/lib/domain/activity-types";
 import type { TemplateDetail, TemplateExerciseDetail } from "@/lib/domain/template-types";
 import { newCardioForm, type CardioForm } from "@/lib/domain/cardio-form";
 import { addExercise, newDraft, type NewDraftOptions, type StrengthDraft } from "@/lib/domain/strength-draft";
@@ -48,7 +48,13 @@ export function templateToCardioForm(
   unit: DistanceUnit,
 ): CardioForm {
   return {
-    ...newCardioForm({ id: o.id, type: t.type === "walking" ? "walking" : "running", date: o.date, startTime: o.startTime }),
+    ...newCardioForm({
+      id: o.id,
+      type: t.type === "walking" ? "walking" : "running",
+      runKind: t.type === "running" ? (t.runKind ?? "regular") : undefined,
+      date: o.date,
+      startTime: o.startTime,
+    }),
     distance: distanceString(t.targetDistanceM, unit),
     duration: t.targetDurationSec ? formatClock(t.targetDurationSec) : "",
     templateId: t.id,
@@ -119,7 +125,13 @@ export function activityToTemplatePayload(
       }),
     };
   }
-  return { ...base, type: a.type, targetDistanceM: a.distanceM, targetDurationSec: a.durationSec };
+  return {
+    ...base,
+    type: a.type,
+    targetDistanceM: a.distanceM,
+    targetDurationSec: a.durationSec,
+    runKind: a.type === "running" ? (a.runKind ?? "regular") : null,
+  };
 }
 
 /** Name check for the "save as a new regular" field. Null when fine. */
@@ -147,6 +159,7 @@ export function strengthDraftDiffers(d: StrengthDraft, t: TemplateDetail): boole
  */
 export function cardioFormDiffers(f: CardioForm, unit: DistanceUnit, t: TemplateDetail): boolean {
   if (f.type !== t.type) return true;
+  if (f.type === "running" && f.runKind !== (t.runKind ?? "regular")) return true;
   const d = parseDecimal(f.distance);
   const distanceM = d === null ? null : toMetres(d, unit);
   const durationSec = parseDuration(f.duration, "minutes");
@@ -171,6 +184,8 @@ export interface RegularFormExercise {
 export interface RegularForm {
   id: string;
   type: TemplateDetail["type"];
+  /** running only: regular | long | tempo */
+  runKind: RunKind;
   name: string;
   notes: string;
   /** run / walk, in the user's distance unit */
@@ -181,13 +196,14 @@ export interface RegularForm {
 }
 
 export function newRegularForm(id: string, type: TemplateDetail["type"] = "strength"): RegularForm {
-  return { id, type, name: "", notes: "", distance: "", duration: "", exercises: [] };
+  return { id, type, runKind: "regular", name: "", notes: "", distance: "", duration: "", exercises: [] };
 }
 
 export function templateToRegularForm(t: TemplateDetail, units: Units, key: KeyGen): RegularForm {
   return {
     id: t.id,
     type: t.type,
+    runKind: t.type === "running" ? (t.runKind ?? "regular") : "regular",
     name: t.name,
     notes: t.notes ?? "",
     distance: distanceString(t.targetDistanceM, units.distance),
@@ -245,7 +261,16 @@ export function regularFormToPayload(f: RegularForm, units: Units): RegularFormR
         errors.targetDurationSec = "Duration: like 30 or 1:05:00";
     }
     if (Object.keys(errors).length) return { ok: false, errors };
-    return { ok: true, payload: { ...base, type: f.type, targetDistanceM, targetDurationSec } };
+    return {
+      ok: true,
+      payload: {
+        ...base,
+        type: f.type,
+        targetDistanceM,
+        targetDurationSec,
+        runKind: f.type === "running" ? f.runKind : null,
+      },
+    };
   }
 
   if (f.exercises.length === 0) errors.exercises = "Add at least one exercise";
@@ -305,6 +330,9 @@ export function templateLines(t: TemplateDetail, units: Units): { label: string;
     return t.exercises.map((te) => ({ label: te.exercise.name.toUpperCase(), value: targetLine(te, units.weight) }));
   }
   const lines: { label: string; value: string }[] = [];
+  if (t.type === "running" && t.runKind && t.runKind !== "regular") {
+    lines.push({ label: "TEMPLATE", value: RUN_KIND_LABEL[t.runKind] });
+  }
   if (t.targetDistanceM)
     lines.push({
       label: "DISTANCE",
@@ -323,6 +351,9 @@ export function templateTagline(t: TemplateDetail, units: Units): string {
     return `${items} ${items === 1 ? "ITEM" : "ITEMS"} · ${sets} ${sets === 1 ? "SET" : "SETS"}`;
   }
   const parts: string[] = [];
+  if (t.type === "running" && t.runKind && t.runKind !== "regular") {
+    parts.push(RUN_KIND_LABEL[t.runKind]);
+  }
   if (t.targetDistanceM)
     parts.push(`${fromMetres(t.targetDistanceM, units.distance).toFixed(1)} ${units.distance.toUpperCase()}`);
   if (t.targetDurationSec) parts.push(approxMinutes(t.targetDurationSec));
