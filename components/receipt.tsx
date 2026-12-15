@@ -80,15 +80,15 @@ export function Receipt({ activity, day, units, fresh }: Props) {
                       ex.exercise.tracking,
                     );
                     return (
-                      <li key={ex.id} className="flex justify-between gap-2 text-[11px]">
+                      <li key={ex.id} className="flex flex-wrap justify-between gap-x-2 text-[11px] [&+&]:mt-0.5">
                         <Link
                           href={`/progress/${ex.exercise.id}`}
                           aria-label={`Progress for ${ex.exercise.name}`}
-                          className="truncate uppercase underline decoration-dotted underline-offset-2 hover:text-blue"
+                          className="min-w-0 break-words uppercase underline decoration-dotted underline-offset-2 hover:text-blue"
                         >
                           {ex.exercise.name}
                         </Link>
-                        <span className="shrink-0">
+                        <span className="ml-auto shrink-0">
                           {s.line} · {s.weight === "BW" ? "BW" : `${s.weight} ${units.weight.toUpperCase()}`}
                         </span>
                       </li>
