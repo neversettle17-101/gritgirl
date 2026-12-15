@@ -247,7 +247,7 @@ export function RegularEditor({ mode, units, template }: Props) {
                 return (
                   <li key={ex.key} className="border-b border-dotted border-rule py-2">
                     <div className="grid grid-cols-[1fr_44px_52px_52px] items-center gap-1.5">
-                      <span className="truncate text-[13px] font-extrabold uppercase">{ex.name}</span>
+                      <span className="min-w-0 text-[13px] leading-tight font-extrabold break-words uppercase">{ex.name}</span>
                       <input
                         aria-label={`Sets for ${ex.name}`}
                         aria-invalid={Boolean(errors[`${at}.targetSets`])}

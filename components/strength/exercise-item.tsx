@@ -60,7 +60,7 @@ export function ExerciseItem(p: Props) {
           onClick={p.onToggle}
           className="flex min-w-0 flex-col text-left"
         >
-          <span className="truncate text-[13px] font-extrabold uppercase">{ex.name}</span>
+          <span className="text-[13px] leading-tight font-extrabold break-words uppercase">{ex.name}</span>
           <span className={`text-[11px] ${setErrors.length || itemError ? "font-extrabold text-red" : "text-muted"}`}>
             {setErrors.length || itemError ? "CHECK THE SETS ↓" : summary.line}
           </span>

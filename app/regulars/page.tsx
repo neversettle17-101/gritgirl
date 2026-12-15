@@ -46,8 +46,8 @@ async function RegularsList() {
             <div aria-hidden="true" className="mt-2 mb-1.5 border-t border-dashed border-ink" />
             <dl>
               {templateLines(t, prefs.units).map((l, i) => (
-                <div key={i} className="flex justify-between gap-3 leading-relaxed">
-                  <dt className="truncate">{l.label}</dt>
+                <div key={i} className="flex items-start justify-between gap-3 leading-relaxed">
+                  <dt className="min-w-0 break-words">{l.label}</dt>
                   <dd className="shrink-0">{l.value}</dd>
                 </div>
               ))}

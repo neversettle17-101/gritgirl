@@ -79,7 +79,7 @@ function StrengthItem({ a, units }: { a: ActivityDetail; units: Units }) {
       <div className="mt-1 pl-4">
         {a.exercises.map((ex) => (
           <div key={ex.id} className="mt-1.5">
-            <div className="truncate text-[12px] font-extrabold uppercase">{ex.exercise.name}</div>
+            <div className="text-[12px] leading-tight font-extrabold break-words uppercase">{ex.exercise.name}</div>
             <table className="w-full text-[11px]">
               <thead className="text-muted">
                 <tr>
