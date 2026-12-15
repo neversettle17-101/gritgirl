@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clockFields, expectClock, fillClock } from "./clock";
 
 /**
  * One happy path per activity type (phone viewport): log it from Home, see
@@ -19,7 +20,15 @@ test("log a run: derived pace, printed receipt, edit it", async ({ page }) => {
   await page.getByRole("button", { name: "More distance" }).click();
   await expect(page.getByLabel("Distance in km")).toHaveValue("0.1");
   await page.getByLabel("Distance in km").fill("5.2");
-  await page.getByLabel("DURATION").fill("31:04");
+  // Regression: seconds get their own numeric-keypad field (phone keypads have
+  // no ":" key, so a single mm:ss box only ever took whole minutes).
+  const duration = clockFields(page, "Duration");
+  await expect(duration.min).toHaveAttribute("inputmode", "numeric");
+  await expect(duration.sec).toHaveAttribute("inputmode", "numeric");
+  await duration.min.pressSequentially("31");
+  await duration.sec.pressSequentially("50");
+  await expect(page.getByTestId("pace")).toHaveText("6:07 /KM"); // 31:50 over 5.2 km, seconds counted
+  await fillClock(duration, "31:04");
   await page.getByLabel("AVG HEART RATE").fill("152");
   await page.getByRole("button", { name: "SPICY" }).click();
   await page.getByLabel("COMMENTS").fill("hill repeats");
@@ -33,8 +42,8 @@ test("log a run: derived pace, printed receipt, edit it", async ({ page }) => {
   // Edit: fix the duration.
   await page.getByRole("link", { name: /EDIT IT/ }).click();
   await expect(page.getByRole("heading", { name: /Fixing the/ })).toBeVisible();
-  await expect(page.getByLabel("DURATION")).toHaveValue("31:04");
-  await page.getByLabel("DURATION").fill("30:00");
+  await expectClock(clockFields(page, "Duration"), "31:04");
+  await fillClock(clockFields(page, "Duration"), "30:00");
   await printReceipt(page, /REPRINT RECEIPT/);
   await expect(page.locator("[aria-current=true]")).toContainText("30 MIN");
 
@@ -46,7 +55,7 @@ test("log a walk, then void it with undo", async ({ page }) => {
   await page.goto("/log/walk");
   await expect(page.getByRole("heading", { name: /One walk/ })).toBeVisible();
   await page.getByLabel("Distance in km").fill("3");
-  await page.getByLabel("DURATION").fill("35");
+  await fillClock(clockFields(page, "Duration"), "35");
   await printReceipt(page);
   await expect(page.locator("[aria-current=true]")).toContainText("WALK");
   await expect(page.locator("[aria-current=true]")).toContainText("35 MIN");
@@ -110,6 +119,7 @@ test("log a strength workout: search, sets, draft survives reload", async ({ pag
   await expect(page.getByText("PICKED UP WHERE YOU LEFT OFF")).toBeVisible();
   await expect(page.getByRole("list", { name: "Items" }).getByRole("listitem")).toHaveCount(2);
 
+  // Strength keeps its single free-text duration box (full keyboard, not a ClockInput).
   await page.getByLabel("DURATION").fill("43");
   await page.getByRole("button", { name: "SOLID" }).click();
   await printReceipt(page);

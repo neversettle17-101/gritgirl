@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { clockFields, expectClock, fillClock } from "./clock";
 
 /**
  * Regulars (M4, phone viewport): set one up, ring it up from the Regulars
@@ -27,7 +28,7 @@ test("create a run regular, ring it up, finish: used count goes up and it can be
   await page.getByRole("button", { name: "RUN", exact: true }).click();
   await page.getByLabel("NAME").fill(name);
   await page.getByLabel("DISTANCE (KM)").fill("4");
-  await page.getByLabel("TARGET TIME").fill("25");
+  await fillClock(clockFields(page, "Target time"), "25");
   await page.getByRole("button", { name: "SAVE REGULAR" }).click();
 
   await expect(page).toHaveURL(/\/regulars$/);
@@ -40,12 +41,12 @@ test("create a run regular, ring it up, finish: used count goes up and it can be
   await expect(page.getByRole("heading", { name: /One run/ })).toBeVisible();
   await expect(page.getByText(`FROM REGULAR: ${name.toUpperCase()}`)).toBeVisible();
   await expect(page.getByLabel("Distance in km")).toHaveValue("4");
-  await expect(page.getByLabel("DURATION")).toHaveValue("25:00");
+  await expectClock(clockFields(page, "Duration"), "25:00");
   // Unchanged → no update offer yet.
   await expect(page.getByRole("button", { name: /UPDATE REGULAR/ })).toHaveCount(0);
 
   // Ran a bit longer: offer to update the regular, and take it.
-  await page.getByLabel("DURATION").fill("26:10");
+  await fillClock(clockFields(page, "Duration"), "26:10");
   await page.getByRole("button", { name: new RegExp(`UPDATE REGULAR .${name}.`, "i") }).click();
   await printReceipt(page);
 
@@ -58,7 +59,7 @@ test("create a run regular, ring it up, finish: used count goes up and it can be
   const usual = page.getByRole("list", { name: "Your regulars" });
   await expect(usual.getByRole("link", { name: `Ring up ${name}` })).toContainText("USED 1×");
   await usual.getByRole("link", { name: `Ring up ${name}` }).click();
-  await expect(page.getByLabel("DURATION")).toHaveValue("26:10");
+  await expectClock(clockFields(page, "Duration"), "26:10");
   await printReceipt(page);
 
   await page.goto("/regulars");

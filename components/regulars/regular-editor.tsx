@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState, type FormEvent } from "react";
+import { ClockInput } from "@/components/clock-input";
 import { ExercisePicker } from "@/components/strength/exercise-picker";
 import {
   Dashed,
@@ -241,15 +242,15 @@ export function RegularEditor({ mode, units, template }: Props) {
               <label htmlFor="target-duration" className={labelClass}>
                 TARGET TIME
               </label>
-              <input
+              <ClockInput
                 id="target-duration"
-                inputMode="numeric"
+                label="Target time"
                 placeholder="30:00"
                 value={form.duration}
-                aria-invalid={Boolean(errors.targetDurationSec)}
-                aria-describedby={errId("targetDurationSec")}
-                onChange={(e) => set("duration", e.target.value)}
-                className={inputClass}
+                invalid={Boolean(errors.targetDurationSec)}
+                describedBy={errId("targetDurationSec")}
+                onChange={(v) => set("duration", v)}
+                inputClassName={inputClass}
               />
               <FieldError id={errId("targetDurationSec")} message={errors.targetDurationSec} />
             </div>

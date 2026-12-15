@@ -14,6 +14,7 @@ import {
   PrinterIcon,
   SlipHeader,
 } from "@/components/ui";
+import { ClockInput } from "@/components/clock-input";
 import { FromRegularBanner, RegularOffer, useRegularOffer } from "@/components/regulars/slip-regular";
 import { ApiError, createActivity, replaceActivity } from "@/lib/client/api";
 import { activityLabel, type RunKind } from "@/lib/domain/activity-types";
@@ -126,23 +127,21 @@ function SegmentRow({
           onChange={(e) => onChange({ distance: e.target.value })}
           className={segCell}
         />
-        <input
-          aria-label={`${labelPrefix} duration`}
-          aria-invalid={Boolean(errors[`${errorPrefix}.duration`])}
-          inputMode="numeric"
+        <ClockInput
+          label={`${labelPrefix} duration`}
+          invalid={Boolean(errors[`${errorPrefix}.duration`])}
           placeholder={durPlaceholder}
           value={draft.duration}
-          onChange={(e) => onChange({ duration: e.target.value })}
-          className={segCell}
+          onChange={(duration) => onChange({ duration })}
+          inputClassName={segCell}
         />
-        <input
-          aria-label={`${labelPrefix} pace per ${unit}`}
-          aria-invalid={Boolean(errors[`${errorPrefix}.pace`])}
-          inputMode="numeric"
+        <ClockInput
+          label={`${labelPrefix} pace per ${unit}`}
+          invalid={Boolean(errors[`${errorPrefix}.pace`])}
           placeholder={pacePlaceholder}
           value={draft.pace}
-          onChange={(e) => onChange({ pace: e.target.value })}
-          className={segCell}
+          onChange={(pace) => onChange({ pace })}
+          inputClassName={segCell}
         />
       </div>
       {rowErrors.length ? (
@@ -456,17 +455,17 @@ export function CardioSlip({ mode, type, initialRunKind, distanceUnit, today, no
                 <label htmlFor="duration" className={labelClass}>
                   TOTAL DURATION
                 </label>
-                <input
+                <ClockInput
                   id="duration"
-                  inputMode="numeric"
+                  label="Total duration"
                   placeholder={
                     tempoSummary.segmentDurationSec ? formatClock(tempoSummary.segmentDurationSec) : "auto"
                   }
                   value={form.duration}
-                  aria-invalid={Boolean(errors.durationSec)}
-                  aria-describedby={errId("durationSec")}
-                  onChange={(e) => set("duration", e.target.value)}
-                  className={inputClass}
+                  invalid={Boolean(errors.durationSec)}
+                  describedBy={errId("durationSec")}
+                  onChange={(v) => set("duration", v)}
+                  inputClassName={inputClass}
                 />
                 <FieldError id={errId("durationSec")} message={errors.durationSec} />
               </div>
@@ -568,15 +567,15 @@ export function CardioSlip({ mode, type, initialRunKind, distanceUnit, today, no
                 <label htmlFor="duration" className={labelClass}>
                   DURATION
                 </label>
-                <input
+                <ClockInput
                   id="duration"
-                  inputMode="numeric"
+                  label="Duration"
                   placeholder="31:04"
                   value={form.duration}
-                  aria-invalid={Boolean(errors.durationSec)}
-                  aria-describedby={errId("durationSec")}
-                  onChange={(e) => set("duration", e.target.value)}
-                  className={inputClass}
+                  invalid={Boolean(errors.durationSec)}
+                  describedBy={errId("durationSec")}
+                  onChange={(v) => set("duration", v)}
+                  inputClassName={inputClass}
                 />
                 <FieldError id={errId("durationSec")} message={errors.durationSec} />
               </div>

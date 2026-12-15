@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { clockFields, expectClock, fillClock } from "./clock";
 
 /**
  * Mobile E2E tests for run templates: Long Run and Tempo Run
@@ -17,7 +18,7 @@ test("log a long run and see it labelled on receipt and home", async ({ page }) 
     await expect(page.getByRole("heading", { name: /One long run/ })).toBeVisible();
 
     await page.getByLabel("Distance in km").fill("14.5");
-    await page.getByLabel("DURATION").fill("1:27:00");
+    await fillClock(clockFields(page, "Duration"), "1:27:00");
     await page.getByRole("button", { name: "SOLID" }).click();
     await expect(page.getByTestId("pace")).toHaveText("6:00 /KM");
 
@@ -47,24 +48,24 @@ test("log a tempo run with warm-up, run+recover repeats by pace, cool-down, edit
 
     // Warm-up: 1.5 km in 10:00
     await page.getByLabel("WARM-UP distance in km").fill("1.5");
-    await page.getByLabel("WARM-UP duration").fill("10:00");
+    await fillClock(clockFields(page, "WARM-UP duration"), "10:00");
 
     // Repeat 1: 2 km at 5:00 /km (derives 10:00) + 0.4 km recover in 2:30
     await page.getByLabel("REPEAT 1 RUN distance in km").fill("2");
-    await page.getByLabel("REPEAT 1 RUN pace per km").fill("5:00");
+    await fillClock(clockFields(page, "REPEAT 1 RUN pace per km"), "5:00");
     await page.getByLabel("REPEAT 1 RECOVER distance in km").fill("0.4");
-    await page.getByLabel("REPEAT 1 RECOVER duration").fill("2:30");
+    await fillClock(clockFields(page, "REPEAT 1 RECOVER duration"), "2:30");
 
     // Add Repeat 2 — copies Repeat 1's run and recover values
     await page.getByRole("button", { name: "+ ADD REPEAT" }).click();
     await expect(page.getByLabel("REPEAT 2 RUN distance in km")).toHaveValue("2");
-    await expect(page.getByLabel("REPEAT 2 RUN pace per km")).toHaveValue("5:00");
+    await expectClock(clockFields(page, "REPEAT 2 RUN pace per km"), "5:00");
     await expect(page.getByLabel("REPEAT 2 RECOVER distance in km")).toHaveValue("0.4");
-    await expect(page.getByLabel("REPEAT 2 RECOVER duration")).toHaveValue("2:30");
+    await expectClock(clockFields(page, "REPEAT 2 RECOVER duration"), "2:30");
 
     // Cool-down: 1.5 km in 10:00
     await page.getByLabel("COOL-DOWN distance in km").fill("1.5");
-    await page.getByLabel("COOL-DOWN duration").fill("10:00");
+    await fillClock(clockFields(page, "COOL-DOWN duration"), "10:00");
 
     // Auto-rolled-up totals: 7.80 km in 45:00 → 5:46 /KM
     await expect(page.getByTestId("pace")).toHaveText("5:46 /KM");
@@ -95,7 +96,7 @@ test("log a tempo run with warm-up, run+recover repeats by pace, cool-down, edit
     await page.getByRole("link", { name: /EDIT IT/ }).click();
     await expect(page.getByRole("heading", { name: /Fixing the/ })).toBeVisible();
     await expect(visible(page.getByLabel("REPEAT 1 RUN distance in km"))).toHaveValue("2");
-    await expect(visible(page.getByLabel("REPEAT 1 RECOVER duration"))).toHaveValue("2:30");
+    await expectClock(clockFields(page, "REPEAT 1 RECOVER duration", visible), "2:30");
     await page.getByRole("button", { name: "+ ADD REPEAT" }).click();
     await page.getByRole("button", { name: /REPRINT RECEIPT/ }).click();
     await expect(page.getByRole("heading", { name: /Printed/ })).toBeVisible();

@@ -11,10 +11,12 @@ import {
   fromKg,
   fromMetres,
   fromPaceSecPerKm,
+  joinClock,
   paceSecondsPer,
   parseDecimal,
   parseDuration,
   parsePaceSeconds,
+  splitClock,
   toKg,
   toMetres,
   toPaceSecPerKm,
@@ -92,9 +94,52 @@ describe("parseDuration", () => {
     expect(parseDuration("2m 30s")).toBe(150);
   });
   it("rejects junk, zero and out-of-range clock parts", () => {
-    for (const s of ["", "  ", "abc", "12:61", "1:60:00", "0", "0:00", "5 apples", "-3"]) {
+    for (const s of ["", "  ", "abc", "12:61", "1:60:00", "0", "0:00", "5 apples", "-3", ":", ":00", ":75"]) {
       expect(parseDuration(s), s).toBeNull();
     }
+  });
+  it("reads seconds-only entries from the MIN/SEC fields", () => {
+    expect(parseDuration(":30")).toBe(30);
+    expect(parseDuration("31:4")).toBe(1864);
+  });
+});
+
+describe("MIN / SEC fields (splitClock / joinClock)", () => {
+  it("splits clock values into minutes and seconds", () => {
+    expect(splitClock("31:04")).toEqual({ min: "31", sec: "04" });
+    expect(splitClock("43")).toEqual({ min: "43", sec: "" });
+    expect(splitClock(":30")).toEqual({ min: "", sec: "30" });
+    expect(splitClock("")).toEqual({ min: "", sec: "" });
+  });
+  it("folds hours into minutes so existing long runs stay editable", () => {
+    // Edit mode pre-fills stored seconds via formatClock, which uses h:mm:ss over an hour.
+    expect(splitClock(formatClock(5220))).toEqual({ min: "87", sec: "00" });
+    expect(splitClock("1:02:03")).toEqual({ min: "62", sec: "03" });
+  });
+  it("keeps unrecognised text in the minutes field", () => {
+    expect(splitClock("1h 5m")).toEqual({ min: "1h 5m", sec: "" });
+  });
+  it("joins fields into a value parseDuration reads", () => {
+    expect(joinClock("31", "04")).toBe("31:04");
+    expect(joinClock("43", "")).toBe("43");
+    expect(joinClock("", "30")).toBe(":30");
+    expect(joinClock("", "")).toBe("");
+    expect(parseDuration(joinClock("31", "04"))).toBe(1864);
+    expect(parseDuration(joinClock("43", ""))).toBe(2580);
+    expect(parseDuration(joinClock("", "45"))).toBe(45);
+    expect(parseDuration(joinClock("87", "00"))).toBe(5220);
+    expect(parseDuration(joinClock("31", "60"))).toBeNull();
+  });
+  it("round-trips every stored duration through the fields", () => {
+    for (const sec of [1, 45, 60, 1864, 3599, 3600, 3723, 5220, 36000]) {
+      const { min, sec: s } = splitClock(formatClock(sec));
+      expect(parseDuration(joinClock(min, s)), String(sec)).toBe(sec);
+    }
+  });
+  it("works for pace too", () => {
+    expect(parsePaceSeconds(joinClock("5", "30"))).toBe(330);
+    expect(parsePaceSeconds(joinClock("", "50"))).toBe(50);
+    expect(parsePaceSeconds(joinClock("5", ""))).toBe(300);
   });
 });
 
