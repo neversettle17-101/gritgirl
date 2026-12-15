@@ -1,8 +1,16 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { splitClock } from "../../lib/domain/units";
 
-/** The MIN and SEC fields of a ClockInput labelled `label` (e.g. "Duration", "WARM-UP duration"). */
-export function clockFields(scope: Page | Locator, label: string, wrap: (l: Locator) => Locator = (l) => l) {
+/**
+ * The MIN and SEC fields of a ClockInput labelled `label` (e.g. "Duration", "WARM-UP duration").
+ * Only visible fields match: after client-side navigation (e.g. "EDIT IT") the
+ * previous slip can stay mounted but hidden, with identically labelled inputs.
+ */
+export function clockFields(
+  scope: Page | Locator,
+  label: string,
+  wrap: (l: Locator) => Locator = (l) => l.filter({ visible: true }),
+) {
   return {
     min: wrap(scope.getByLabel(`${label} minutes`, { exact: true })),
     sec: wrap(scope.getByLabel(`${label} seconds`, { exact: true })),

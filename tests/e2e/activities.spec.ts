@@ -119,7 +119,8 @@ test("log a strength workout: search, sets, draft survives reload", async ({ pag
   await expect(page.getByText("PICKED UP WHERE YOU LEFT OFF")).toBeVisible();
   await expect(page.getByRole("list", { name: "Items" }).getByRole("listitem")).toHaveCount(2);
 
-  await fillClock(clockFields(page, "Duration"), "43");
+  // Strength keeps its single free-text duration box (full keyboard, not a ClockInput).
+  await page.getByLabel("DURATION").fill("43");
   await page.getByRole("button", { name: "SOLID" }).click();
   await printReceipt(page);
   const mine = page.locator("[aria-current=true]");
