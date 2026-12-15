@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Locator } from "@playwright/test";
+import { clockFields, fillClock } from "./clock";
 import { createClient } from "@supabase/supabase-js";
 
 /**
@@ -23,7 +24,7 @@ test("log a run, then find it in the day, week, month and year ledgers", async (
   await page.goto("/log/run");
   await expect(page.getByRole("heading", { name: /One run/ })).toBeVisible();
   await page.getByLabel("Distance in km").fill("7.31");
-  await page.getByLabel("DURATION").fill("41:00");
+  await fillClock(clockFields(page, "Duration"), "41:00");
   await page.getByLabel("AVG HEART RATE").fill("149");
   await page.getByLabel("COMMENTS").fill(note);
   await page.getByRole("button", { name: /PRINT RECEIPT/ }).click();

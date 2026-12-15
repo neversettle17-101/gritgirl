@@ -125,7 +125,8 @@ export function parsePaceSeconds(input: string): number | null {
     .toLowerCase()
     .replace(/\s*\/\s*(km|mi|mile|miles)\s*$/i, "");
   if (!cleaned) return null;
-  if (/^\d+:\d{1,2}$/.test(cleaned)) {
+  if (/^\d*:\d{1,2}$/.test(cleaned)) {
+    // A blank minutes part (":30", from the MIN/SEC fields) means 0 minutes.
     const [m, s] = cleaned.split(":").map(Number);
     if (s! >= 60) return null;
     const total = m! * 60 + s!;
@@ -153,7 +154,8 @@ export function parseDuration(input: string, bare: "minutes" | "seconds" = "minu
   const s = input.trim().toLowerCase();
   if (!s) return null;
 
-  if (/^\d+(:\d{1,2}){1,2}$/.test(s)) {
+  // A blank leading part (":30", from the MIN/SEC fields with only seconds) means 0.
+  if (/^\d+(:\d{1,2}){1,2}$/.test(s) || /^:\d{1,2}$/.test(s)) {
     const parts = s.split(":").map(Number);
     if (parts.slice(1).some((p) => p >= 60)) return null;
     const sec = parts.reduce((acc, p) => acc * 60 + p, 0);
@@ -179,6 +181,35 @@ export function parseDuration(input: string, bare: "minutes" | "seconds" = "minu
   if (!consumed || s.replace(unitRe, "").trim() !== "") return null;
   sec = Math.round(sec);
   return sec > 0 ? sec : null;
+}
+
+/**
+ * Splits a clock-style form value into the separate MIN and SEC fields the
+ * forms show (phone numeric keypads have no ":" key, so a single text box
+ * could only ever take bare minutes).
+ *   "31:04" → 31 / 04 · "1:02:03" → 62 / 03 · "43" → 43 / "" · ":30" → "" / 30
+ * Anything else (e.g. legacy "1h 5m") stays in the minutes field untouched,
+ * so it still parses and nothing is lost.
+ */
+export function splitClock(value: string): { min: string; sec: string } {
+  const v = value.trim();
+  const ms = /^(\d*):(\d*)$/.exec(v);
+  if (ms) return { min: ms[1]!, sec: ms[2]! };
+  const hms = /^(\d+):(\d{1,2}):(\d{1,2})$/.exec(v);
+  if (hms) return { min: String(Number(hms[1]) * 60 + Number(hms[2])), sec: hms[3]! };
+  return { min: value, sec: "" };
+}
+
+/**
+ * Inverse of splitClock: MIN and SEC fields → the form value that
+ * parseDuration / parsePaceSeconds read. Blank seconds keep the bare-minutes
+ * form ("43"); blank minutes with seconds give ":30" (= 0:30).
+ */
+export function joinClock(min: string, sec: string): string {
+  const m = min.trim();
+  const s = sec.trim();
+  if (!s) return m;
+  return `${m}:${s}`;
 }
 
 /** 1864 → "31:04", 3723 → "1:02:03". */
