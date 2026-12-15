@@ -52,7 +52,7 @@ export function ExerciseItem(p: Props) {
 
   return (
     <li className="border-b border-dotted border-rule">
-      <div className="grid grid-cols-[1fr_76px_56px] items-center gap-1.5 py-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_76px_56px] items-start gap-1.5 py-2">
         <button
           type="button"
           aria-expanded={p.expanded}
@@ -60,18 +60,18 @@ export function ExerciseItem(p: Props) {
           onClick={p.onToggle}
           className="flex min-w-0 flex-col text-left"
         >
-          <span className="truncate text-[13px] font-extrabold uppercase">{ex.name}</span>
+          <span className="text-[13px] leading-snug font-extrabold uppercase [overflow-wrap:anywhere]">{ex.name}</span>
           <span className={`text-[11px] ${setErrors.length || itemError ? "font-extrabold text-red" : "text-muted"}`}>
             {setErrors.length || itemError ? "CHECK THE SETS ↓" : summary.line}
           </span>
         </button>
-        <span className="flex items-center gap-1">
+        <span className="flex h-[30px] items-center gap-1">
           <button type="button" aria-label={`Add a set of ${ex.name}`} onClick={p.onAddSet} className={`${tiny} size-[30px] text-[15px]`}>
             +
           </button>
           <span className="font-extrabold">×{summary.setCount}</span>
         </span>
-        <span className="text-right font-extrabold">{summary.weight}</span>
+        <span className="flex h-[30px] items-center justify-end font-extrabold">{summary.weight}</span>
       </div>
 
       {p.expanded ? (

@@ -257,12 +257,7 @@ export function RegularEditor({ mode, units, template }: Props) {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-[1fr_44px_52px_52px] gap-1.5 border-b-2 border-dashed border-ink pb-1.5 font-extrabold text-muted">
-              <span>ITEM</span>
-              <span className="text-center">SETS</span>
-              <span className="text-center">REPS/T</span>
-              <span className="text-center">{weightUnit}</span>
-            </div>
+            <div className="border-b-2 border-dashed border-ink pb-1.5 font-extrabold text-muted">ITEMS</div>
             <ol aria-label="Items">
               {form.exercises.map((ex, i) => {
                 const at = `exercises.${i}`;
@@ -272,53 +267,64 @@ export function RegularEditor({ mode, units, template }: Props) {
                   .filter(Boolean);
                 return (
                   <li key={ex.key} className="border-b border-dotted border-rule py-2">
-                    <div className="grid grid-cols-[1fr_44px_52px_52px] items-center gap-1.5">
-                      <span className="truncate text-[13px] font-extrabold uppercase">{ex.name}</span>
-                      <input
-                        aria-label={`Sets for ${ex.name}`}
-                        aria-invalid={Boolean(errors[`${at}.targetSets`])}
-                        inputMode="numeric"
-                        value={ex.sets}
-                        onChange={(e) => updateExercise(ex.key, { sets: e.target.value })}
-                        className={cell}
-                      />
-                      {timed ? (
+                    <span className="block text-[13px] leading-snug font-extrabold uppercase [overflow-wrap:anywhere]">
+                      {ex.name}
+                    </span>
+                    <div className="mt-1.5 grid grid-cols-3 items-end gap-1.5">
+                      <label className="flex min-w-0 flex-col gap-0.5 text-[10px] font-extrabold text-muted">
+                        <span className="text-center">SETS</span>
                         <input
-                          aria-label={`Time per set for ${ex.name}`}
-                          aria-invalid={Boolean(errors[`${at}.targetDurationSec`])}
+                          aria-label={`Sets for ${ex.name}`}
+                          aria-invalid={Boolean(errors[`${at}.targetSets`])}
                           inputMode="numeric"
-                          placeholder="sec"
-                          value={ex.time}
-                          onChange={(e) => updateExercise(ex.key, { time: e.target.value })}
+                          value={ex.sets}
+                          onChange={(e) => updateExercise(ex.key, { sets: e.target.value })}
                           className={cell}
                         />
-                      ) : (
+                      </label>
+                      <label className="flex min-w-0 flex-col gap-0.5 text-[10px] font-extrabold text-muted">
+                        <span className="text-center">{timed ? "TIME/SET" : "REPS"}</span>
+                        {timed ? (
+                          <input
+                            aria-label={`Time per set for ${ex.name}`}
+                            aria-invalid={Boolean(errors[`${at}.targetDurationSec`])}
+                            inputMode="numeric"
+                            placeholder="sec"
+                            value={ex.time}
+                            onChange={(e) => updateExercise(ex.key, { time: e.target.value })}
+                            className={cell}
+                          />
+                        ) : (
+                          <input
+                            aria-label={`Reps for ${ex.name}`}
+                            aria-invalid={Boolean(errors[`${at}.targetReps`])}
+                            inputMode="numeric"
+                            placeholder="—"
+                            value={ex.reps}
+                            onChange={(e) => updateExercise(ex.key, { reps: e.target.value })}
+                            className={cell}
+                          />
+                        )}
+                      </label>
+                      <label className="flex min-w-0 flex-col gap-0.5 text-[10px] font-extrabold text-muted">
+                        <span className="text-center">{weightUnit}</span>
                         <input
-                          aria-label={`Reps for ${ex.name}`}
-                          aria-invalid={Boolean(errors[`${at}.targetReps`])}
-                          inputMode="numeric"
-                          placeholder="—"
-                          value={ex.reps}
-                          onChange={(e) => updateExercise(ex.key, { reps: e.target.value })}
+                          aria-label={`Weight in ${units.weight} for ${ex.name}`}
+                          aria-invalid={Boolean(errors[`${at}.targetWeightKg`])}
+                          inputMode="decimal"
+                          placeholder="BW"
+                          value={ex.weight}
+                          onChange={(e) => updateExercise(ex.key, { weight: e.target.value })}
                           className={cell}
                         />
-                      )}
-                      <input
-                        aria-label={`Weight in ${units.weight} for ${ex.name}`}
-                        aria-invalid={Boolean(errors[`${at}.targetWeightKg`])}
-                        inputMode="decimal"
-                        placeholder="BW"
-                        value={ex.weight}
-                        onChange={(e) => updateExercise(ex.key, { weight: e.target.value })}
-                        className={cell}
-                      />
+                      </label>
                     </div>
                     {rowErrors.length ? (
                       <p role="alert" className="mt-1 text-[11px] font-extrabold text-red">
                         {rowErrors[0]}
                       </p>
                     ) : null}
-                    <div className="mt-1.5 flex justify-end gap-1 text-[11px] font-extrabold">
+                    <div className="mt-1.5 flex flex-wrap items-center justify-end gap-1 text-[11px] font-extrabold">
                       {mode === "edit" ? (
                         <Link
                           href={`/progress/${ex.exerciseId}`}

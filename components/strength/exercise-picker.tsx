@@ -162,8 +162,8 @@ export function ExercisePicker({ onPick, onClose }: Props) {
                   onClick={() => onPick(ex)}
                   className="flex w-full items-center justify-between gap-3 py-2.5 text-left hover:text-blue"
                 >
-                  <span className="flex flex-col">
-                    <span className="text-[13px] font-extrabold">{ex.name}</span>
+                  <span className="flex min-w-0 flex-col">
+                    <span className="text-[13px] font-extrabold [overflow-wrap:anywhere]">{ex.name}</span>
                     <span className="text-[11px] text-muted">
                       {[ex.custom ? "MY EXERCISE" : null, ex.equipment, ex.primaryMuscles[0]]
                         .filter(Boolean)
